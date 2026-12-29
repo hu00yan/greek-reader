@@ -108,6 +108,18 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-29 17:09 CST: Pushed commit `3822751` (parse-ranking priors) to
+  `main`; the Cloudflare Pages Git-integration check completed `success` and
+  auto-deployed production (`https://interlinear-greek.pages.dev`). Local
+  verification before push: `npx tsc --noEmit`, `node
+  tests/unit/parse-rank.test.ts`, `python3 pipeline/test_priors.py` (42,799
+  ambiguous surfaces, 0 mismatches vs morph), `python3
+  pipeline/eval_priors.py` (95.3% top-1 / 90.2% ambiguous, baseline 75.9% /
+  49.5%), `python3 pipeline/build_priors.py` idempotent (0 shards rewritten),
+  `npm run build` (vite + postbuild slim; dist 276.7 MB, 24 priors shards =
+  2.9 MB). Live probes: `/data/priors/d.json` 166,841 B valid JSON; Iliad 1.1
+  default card for θεὰ is θεά (goddess); About page lists the AGDT 2.1 prior
+  attribution.
 - 2026-08-23 22:39 CST: Redeployed to Cloudflare Pages production
   (`https://interlinear-greek.pages.dev`) from commit `174131f`. Build: vite +
   postbuild brotli (~5.6 min; grc-only espeak wasm, search-index-grc.json
