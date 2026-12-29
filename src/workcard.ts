@@ -48,7 +48,9 @@ export function renderWorkCard(card: WorkCard): El {
   const details = el("details", "work-card");
   const summary = el("summary", "work-card-summary", "About this work");
   if (!card.reviewed) {
-    summary.appendChild(el("span", "work-card-draft", "draft · unreviewed"));
+    const badge = el("span", "work-card-draft", "draft · unreviewed");
+    badge.title = "Editorial summary draft; catalog URN, key-term corpus attestation and gloss lookups are auto-checked by pipeline/test_workcards.py.";
+    summary.appendChild(badge);
   }
   details.appendChild(summary);
   const body = el("div", "work-card-body");

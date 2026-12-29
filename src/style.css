@@ -2029,3 +2029,4 @@ body.tr-compare .tr-unit.tr-has-alt > .tr-alt {
   margin-top: 6px;
   white-space: pre-wrap;
 }
+.notes-badge.candidate { border-style: dashed; color: var(--accent); }

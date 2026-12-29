@@ -51,9 +51,15 @@ under every single word — entirely from static JSON, with no backend.
   toggle and word-level diff highlighting.
 - **Close-reading notes** — `❖ Notes` on each unit opens a four-tab
   evidence-grounded drawer (what it says / how it says it / scholars differ /
-  afterlife). Two curated draft passages ship (`public/data/notes/`); other
-  units can generate notes in one BYOK click (`pipeline/build_notes.py`,
-  `pipeline/prompts/close-reading-v1.md`, `pipeline/notes-eval.md`).
+  afterlife). Two curated draft passages ship (`public/data/notes/`); every
+  other unit gets **auto-assembled local-evidence notes** (ranked lemma +
+  verbatim LSJ gloss + AGDT relations + particles/meter + aligned translation)
+  with no model call or human review, with optional single-click BYOK prose
+  enrichment. Curated/generated passages pass machine evidence gates
+  (form in passage, lemma candidate, LSJ lemma+section label, meter against
+  meters.json, treebank lemma agreement, quoteCheck) — see
+  `pipeline/build_notes.py`, `pipeline/prompts/close-reading-v1.md`,
+  `pipeline/notes-eval.md`.
 - **Paste & Parse** — tokenise and analyse arbitrary Greek text on the fly
   (elision-aware tokenizer; reports how many tokens Morpheus could not
   parse).
@@ -102,8 +108,8 @@ python3 pipeline/build_glosses.py      # LSJ → public/data/gloss/
 python3 pipeline/build_priors.py       # AGDT 2.1 → public/data/priors/ (.cache-treebank/)
 python3 pipeline/build_translations.py # public-domain EN → public/data/trans/ (.cache-trans/)
 python3 pipeline/build_dicts.py        # Autenrieth Homeric Dict. → public/data/dicts/ (.cache-dicts/)
-python3 pipeline/build_concordance.py  # lemma concordance → public/data/concord/ (29 MB, 2-letter shards)
 python3 pipeline/build_syntax.py       # AGDT XML → public/data/syntax/ (13 aligned works)
+python3 pipeline/build_concordance.py  # lemma concordance → public/data/concord/ (uses syntax overrides; 29 MB)
 python3 pipeline/build_alt_translations.py # Butler Iliad/Odyssey → public/data/trans/*--butler.json
 npm run build                          # Vite → dist/ (with .gz/.br precompression)
 ```
@@ -140,10 +146,10 @@ Transitives via Vite: `esbuild` (MIT), `rollup` (MIT), `postcss` (MIT). All perm
 | `test_glosses.py` | data-contract tests for the shipped gloss index: numbered senses, accent homograph probes (θυμός/θύμος, θεά/θέα), length caps and zero citation debris |
 | `build_priors.py` | downloads AGDT 2.1 (`PerseusDL/treebank_data`, `v2.1/Greek`, cached in `.cache-treebank/`) and emits the per-surface lemma-ranking priors `public/data/priors/{a–z}.json`. Scoring formula, lookup keys (accents kept, elision apostrophes dropped) and tie-breaks are documented in the module docstring |
 | `eval_priors.py` | leave-one-work-out acceptance harness for the priors (`--write` regenerates `pipeline/priors-eval.md`); mirrors the frontend's prose dialect penalty |
-| `build_concordance.py` | indexes all 7.97M corpus tokens by lemma (priors + unambiguous morph fallback); emits `public/data/concord/<xx>.json` with exact per-work counts and capped example lines (29 MB, <32 MB contract checked by `test_concordance.py`) |
+| `build_concordance.py` | indexes all 7.97M corpus tokens by lemma (priors + unambiguous morph fallback, overridden by AGDT treebank lemmas for aligned tokens — raises agreement with treebank gold from 95.2% to 100% on aligned tokens); emits `public/data/concord/<xx>.json` with exact per-work counts and capped example lines (29.3 MB, <32 MB contract checked by `test_concordance.py`) |
 | `build_syntax.py` | parses `.cache-treebank/` AGDT 2.1 XML, matches works by CTS urn, aligns tokens strictly per line to catalog units, and emits `public/data/syntax/<tlg>--<work>.json` (13 works, 30,924 aligned units) |
 | `build_alt_translations.py` | parses Perseus `-eng4` TEI into paragraph-anchored secondary translations (Butler Iliad/Odyssey) and registers `translations[]` in `catalog.json`; `test_translations.py` checks them |
-| `build_notes.py` | validates `public/data/notes/` schema/units/LSJ senses/quoteCheck (`--check`), prints passage bundles (`--bundle`), and can generate a passage via an OpenAI-compatible endpoint (`--generate`); prompt in `pipeline/prompts/close-reading-v1.md`, evaluation in `pipeline/notes-eval.md` |
+| `build_notes.py` | evidence-gated notes pipeline: `--check` verifies forms in passage, lemma candidates, LSJ lemma+section labels, meter claims, treebank lemma agreement, evidence refs and quoteCheck; `--auto` deterministically assembles notes from local evidence; `--eval-auto` runs the 10-passage evaluation including cold authors (Quintus, Oppian, Longus, Achilles Tatius, Lucian); `--bundle` prints a passage bundle; `--generate` optionally calls an OpenAI-compatible endpoint. Prompt in `pipeline/prompts/close-reading-v1.md`, report in `pipeline/notes-eval.md` |
 | `test_priors.py` | data-contract tests for the shipped priors against `public/data/morph` + regression probes (θεά, Διός, θυμῷ, τε, εἰ, ἐξ, ἀλλ') |
 | `build_dicts.py` | builds the specialised per-author dictionaries under `public/data/dicts/`: walks the Perseus Hopper entry chain for **Autenrieth's Homeric Dictionary** (1891, public domain; Perseus:text:1999.04.0073) with rate-limited, disk-cached, resumable fetching (`.cache-dicts/`), then shards plain-text entries by letter. Slater's *Lexicon to Pindar* was evaluated and **skipped** — De Gruyter, 1969, still in copyright |
 

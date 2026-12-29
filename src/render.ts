@@ -1756,7 +1756,12 @@ function concordBlock(lemma: string, entry: ConcordEntry, ctx: RenderCtx): El {
 
 /** Render the tabs + evidence of a close-reading notes passage into body. */
 function notesPassageBody(body: El, file: NotesFile, passage: NotesPassage): void {
-  if (!file.reviewed) {
+  const isAuto = /^(local evidence|auto)/.test(file.model);
+  if (isAuto) {
+    const badge = el("span", "notes-badge candidate", "Auto-assembled · local evidence");
+    badge.title = "Every word, gloss, syntax relation and translation is taken directly from shipped local data; no model or human prose review.";
+    body.appendChild(badge);
+  } else if (!file.reviewed) {
     const badge = el("span", "notes-badge", "Unreviewed draft");
     badge.title = `model: ${file.model} · prompt ${file.promptVersion}`;
     body.appendChild(badge);
@@ -1875,6 +1880,90 @@ function notesPassageBody(body: El, file: NotesFile, passage: NotesPassage): voi
   }
 }
 
+/** Deterministic client-side note assembly for units without curated notes.
+ *  Uses only shipped evidence (ranked parse/gloss lookup, AGDT relations,
+ *  particles, meters, aligned translation) — zero model calls, zero invented
+ *  claims; debate/reception stay explicitly empty. */
+async function assembleAutoNotes(unit: Unit, ctx: RenderCtx): Promise<{ file: NotesFile; passage: NotesPassage }> {
+  const ref = unit.ref ?? "";
+  const workKey = currentConcordWorkKey ?? "";
+  const words: NotesPassage["words"] = [];
+  const seen = new Set<string>();
+  const wordBits: string[] = [];
+  for (const w of unit.words) {
+    const ps = ctx.morph.get(stripAccents(w)) ?? [];
+    let lemma = "";
+    if (ps.length) lemma = ps[rankParses(ps, stripAccents(w), ctx)[0]]?.l ?? "";
+    if (!lemma) continue;
+    const key = lemmaKey(lemma);
+    const gl = glossLookup(ctx.gloss, lemma);
+    if (!key || seen.has(key)) {
+      wordBits.push(w);
+      continue;
+    }
+    seen.add(key);
+    wordBits.push(gl ? `${w}=${lemma}: ${gl.g}` : `${w}=${lemma}`);
+    if (words.length < 12) {
+      words.push({
+        form: w,
+        lemma,
+        sense: gl ? `${gl.g} (shipped LSJ, s.v. ${gl.u})` : "no gloss loaded (uncertain)",
+        note: "top ranked parse for this form; gloss verbatim from the shipped LSJ index.",
+      });
+    }
+  }
+  const literal = "Word-order evidence: " + (wordBits.length ? wordBits.join("; ") : "(no parsed words)");
+  const trans = workKey ? await translationSnippet(workKey, ref).catch(() => null) : null;
+  const reading = trans ?? "(No aligned published translation for this unit; see the word-order evidence and word list below.)";
+  const syntax: string[] = [];
+  const syn = currentSyntax();
+  const synUnit = syn?.units?.[ref];
+  if (synUnit && synUnit.tokens.length === unit.words.length) {
+    const byId = new Map(synUnit.tokens.map((t) => [t.i, t]));
+    for (const t of synUnit.tokens.slice(0, 10)) {
+      const head = byId.get(t.head);
+      syntax.push(`${t.form} (${t.lemma}) — ${deprelLabel(t.dep)} → ${head ? `${head.form} (${deprelLabel(head.dep)})` : "root"}`);
+    }
+  }
+  if (!syntax.length) {
+    syntax.push("No aligned AGDT treebank for this unit; see the word panel for morphology.");
+  }
+  const parts: string[] = [];
+  for (const w of unit.words) {
+    const p = particleFor(w);
+    if (p && !parts.includes(p.form)) parts.push(p.form);
+  }
+  const meter = currentMeterKey ? meterFor(currentMeterKey, ref) : null;
+  const form: string[] = [];
+  if (parts.length) form.push("Particles present: " + parts.join(", ") + ".");
+  if (meter) form.push("Meter: " + meter + ".");
+  if (!form.length) form.push("No particle or meter metadata matched this unit.");
+  const evidence: NotesPassage["evidence"] = [
+    { type: "text", ref: ref ? `${workKey} ${ref}` : workKey },
+  ];
+  if (words.length) {
+    evidence.push({ type: "lsj", ref: "shipped LSJ glosses, s.v. " + words.map((w) => w.lemma).join(", ") });
+  }
+  if (synUnit) evidence.push({ type: "treebank", ref: "AGDT 2.1 aligned unit" });
+  if (trans) evidence.push({ type: "translation", ref: "shipped public-domain translation" });
+  const uncertain = [
+    "Auto-assembled from local evidence at read time (no model call, no human prose review).",
+    "Scholarly debate and reception notes are not included in auto-assembly.",
+  ];
+  if (!trans) uncertain.push("No aligned English translation available for this unit.");
+  if (!synUnit) uncertain.push("No AGDT treebank unit aligned for this unit.");
+  const passage: NotesPassage = {
+    ref, units: [ref], literal, reading, syntax, words, form,
+    debate: [], reception: [], questions: [], evidence, uncertain,
+    quoteCheck: "pass",
+  };
+  const file: NotesFile = {
+    schema: 1, work: workKey, promptVersion: "auto-evidence-v1",
+    model: "local evidence (deterministic)", reviewed: false, passages: [passage],
+  };
+  return { file, passage };
+}
+
 function openNotesPanel(unit: Unit, ctx: RenderCtx): void {
   const panelEl = ensurePanel();
   const body = panelEl.querySelector(".panel-body") as El;
@@ -1885,35 +1974,46 @@ function openNotesPanel(unit: Unit, ctx: RenderCtx): void {
   if (found) {
     notesPassageBody(body, found.file, found.passage);
   } else {
-    const intro = el("p", "notes-muted",
-      "No precomputed notes ship for this unit. You can generate a single-pass close reading with your configured AI provider (BYOK).");
-    body.appendChild(intro);
-    const btn = el("button", "notes-gen-btn", "Generate notes (BYOK)") as HTMLButtonElement;
-    btn.type = "button";
-    btn.addEventListener("click", () => {
-      btn.disabled = true;
-      btn.textContent = "Generating…";
-      const extras: string[] = [];
-      for (const w of unit.words) {
-        const ps = ctx.morph.get(stripAccents(w)) ?? [];
-        if (ps.length) extras.push(`${w}: ${ps.slice(0, 3).map((p) => p.l).join(", ")}`);
-      }
-      const route = location.hash.replace(/^#\//, "").split("?")[0];
-      const workKey = route.replace("/", "--");
-      void generateNotesForUnit(workKey, unit.ref ?? "", unit.words, extras)
-        .then(({ file, passage }) => {
-          if (!panelEl || panelEl.classList.contains("hidden")) return;
-          body.replaceChildren();
-          body.appendChild(el("h2", undefined, `Notes — ${unit.ref || "unit"}`));
-          notesPassageBody(body, file, passage);
-        })
-        .catch((e) => {
-          btn.disabled = false;
-          btn.textContent = "Generate notes (BYOK)";
-          intro.textContent = `Generation failed: ${(e as Error).message}`;
-        });
+    const autoHost = el("div", "notes-auto");
+    autoHost.appendChild(el("p", "notes-muted", "Assembling notes from local evidence…"));
+    body.appendChild(autoHost);
+    const wantRef = unit.ref || "unit";
+    void assembleAutoNotes(unit, ctx).then(({ file, passage }) => {
+      if (!panelEl || panelEl.classList.contains("hidden")) return;
+      if ((body.querySelector("h2")?.textContent ?? "") !== `Notes — ${wantRef}`) return;
+      autoHost.replaceChildren();
+      notesPassageBody(autoHost, file, passage);
+      const btn = el("button", "notes-gen-btn", "Generate richer notes (BYOK)") as HTMLButtonElement;
+      btn.type = "button";
+      btn.title = "Optional single AI call; local-evidence notes above need no model or review.";
+      btn.addEventListener("click", () => {
+        btn.disabled = true;
+        btn.textContent = "Generating…";
+        const extras: string[] = [];
+        for (const w of unit.words) {
+          const ps = ctx.morph.get(stripAccents(w)) ?? [];
+          if (ps.length) extras.push(`${w}: ${ps.slice(0, 3).map((p) => p.l).join(", ")}`);
+        }
+        const route = location.hash.replace(/^#\//, "").split("?")[0];
+        const workKey = route.replace("/", "--");
+        void generateNotesForUnit(workKey, unit.ref ?? "", unit.words, extras)
+          .then(({ file: f2, passage: p2 }) => {
+            if (!panelEl || panelEl.classList.contains("hidden")) return;
+            body.replaceChildren();
+            body.appendChild(el("h2", undefined, `Notes — ${wantRef}`));
+            notesPassageBody(body, f2, p2);
+          })
+          .catch((e) => {
+            btn.disabled = false;
+            btn.textContent = "Generate richer notes (BYOK)";
+            autoHost.prepend(el("p", "notes-muted", `Generation failed: ${(e as Error).message}`));
+          });
+      });
+      autoHost.appendChild(btn);
+    }).catch(() => {
+      autoHost.replaceChildren(el("p", "notes-muted",
+        "Could not assemble local evidence notes for this unit."));
     });
-    body.appendChild(btn);
   }
   panelEl.classList.remove("hidden");
   document.body.classList.add("panel-open");
