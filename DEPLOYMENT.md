@@ -108,6 +108,19 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-30 00:02 CST: Pushed verification-cost improvements `3b6e0e2`
+  (concordance uses AGDT treebank lemmas for aligned tokens: agreement with
+  treebank gold 95.2% → 100% on aligned tokens; all 30,924 syntax units now
+  verified position-wise in `test_syntax.py`), `25ea6c0` (machine evidence
+  gates for notes; deterministic auto-assembled local-evidence notes for all
+  units in reader; work-card keyTerms attested in each work's Greek text and
+  catalog URNs checked; `build_notes.py --eval-auto` 10/10 passages including
+  cold authors Quintus, Oppian, Longus, Achilles Tatius, Lucian: 120 forms,
+  120 LSJ citations, 41 treebank checks, 5 meter claims, 0 errors) and
+  `af69a12` (auto-notes readiness race fix). Cloudflare Pages build `success`.
+  Live probe: Antigone 1.100 Notes opens "Auto-assembled · local evidence"
+  with all six word forms/LSJ glosses, aligned translation, explicit
+  uncertain notes, and optional BYOK button.
 - 2026-12-29 23:43 CST: Pushed the full remaining roadmap (T3–T10) in commits
   `26385b1` (T5 particles), `14b6d2e` (T6 meters), `c08e1e8` (T7 work cards),
   `7c7fb5d` (T3 concordance), `70ed002` (T4 AGDT syntax), `2491f22` (T8
