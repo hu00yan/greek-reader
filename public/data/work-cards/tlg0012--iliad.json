@@ -1,0 +1,52 @@
+{
+ "summary": "The Iliad follows a few weeks in the tenth year of the Greek siege of Troy, centring on the anger of Achilles, his withdrawal from battle, and the deaths and grief that follow. It opens with the plague sent by Apollo, moves through the embassy and the death of Patroclus, and closes with Priam's ransom of Hector's body. The poem is a foundational work of the Greek epic tradition.",
+ "date": "c. 8th century BCE (oral epic tradition; later written text)",
+ "occasion": "Epic recitation at festivals and elite gatherings",
+ "genre": "epic (dactylic hexameter)",
+ "setting": "Troy and the Greek camp on the Troad coast",
+ "characters": [
+  {
+   "name": "Achilles",
+   "note": "Greatest of the Greek warriors; his wrath is the poem's subject."
+  },
+  {
+   "name": "Agamemnon",
+   "note": "Commander of the Greek expedition; his quarrel with Achilles starts the plot."
+  },
+  {
+   "name": "Hector",
+   "note": "Trojan prince and defender of the city."
+  },
+  {
+   "name": "Priam",
+   "note": "Aged king of Troy, father of Hector."
+  },
+  {
+   "name": "Patroclus",
+   "note": "Achilles' companion, whose death turns the plot."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "μῆνις",
+   "note": "wrath — the first word of the poem and its stated theme."
+  },
+  {
+   "lemma": "τιμή",
+   "note": "honour, the share of respect and spoils a hero claims."
+  },
+  {
+   "lemma": "κλέος",
+   "note": "renown, the glory won by deeds and remembered in song."
+  },
+  {
+   "lemma": "ἄτη",
+   "note": "blind folly or ruin sent by the gods."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0012.tlg001 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

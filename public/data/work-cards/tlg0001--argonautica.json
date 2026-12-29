@@ -1,0 +1,44 @@
+{
+ "summary": "The Argonautica recounts Jason's voyage with the Argonauts to Colchis to bring back the Golden Fleece. With Medea's help he completes the tasks set by Aeetes and escapes, and the poem follows their return journey. The epic is known for its learned geography, its psychological portrayal of Medea, and its engagement with Homeric tradition.",
+ "date": "c. 3rd century BCE",
+ "occasion": "Hellenistic epic poem (composition for readers)",
+ "genre": "epic (dactylic hexameter)",
+ "setting": "The Mediterranean and Black Sea, especially Colchis",
+ "characters": [
+  {
+   "name": "Jason",
+   "note": "Leader of the Argonauts, sent for the Fleece."
+  },
+  {
+   "name": "Medea",
+   "note": "Daughter of Aeetes, who helps Jason and flees with him."
+  },
+  {
+   "name": "Aeetes",
+   "note": "King of Colchis, who sets the tasks."
+  },
+  {
+   "name": "Hera",
+   "note": "Goddess who aids Jason and Medea."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "Ἀργώ",
+   "note": "the ship Argo, which gives the poem and crew their name."
+  },
+  {
+   "lemma": "κῶας",
+   "note": "fleece, the object of the quest."
+  },
+  {
+   "lemma": "πόνος",
+   "note": "toil, a recurring heroic value in the poem."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0001.tlg001 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

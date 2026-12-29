@@ -1,0 +1,44 @@
+{
+ "summary": "Socrates and his companions ask what justice is and whether it pays to be just. They construct an ideal city in speech and examine education, the guardians, and the philosopher's relation to knowledge. The work also sets out the image of the cave and the theory of forms.",
+ "date": "c. 375–360 BCE (composition; dramatic date c. 410 BCE)",
+ "occasion": "Philosophical dialogue",
+ "genre": "prose dialogue",
+ "setting": "Athens and mythical settings within the dialogue",
+ "characters": [
+  {
+   "name": "Socrates",
+   "note": "Main speaker of the dialogue."
+  },
+  {
+   "name": "Glaucon",
+   "note": "Socrates' main interlocutor in the central books."
+  },
+  {
+   "name": "Adeimantus",
+   "note": "Glaucon's brother, who raises objections."
+  },
+  {
+   "name": "Thrasymachus",
+   "note": "Sophist who defends the rule of the stronger."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "δίκη",
+   "note": "justice, the book's guiding question."
+  },
+  {
+   "lemma": "πολιτεία",
+   "note": "constitution or state, the work's Greek title."
+  },
+  {
+   "lemma": "ἰδέα",
+   "note": "form or shape; the philosophical object of knowledge."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0059.tlg030 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

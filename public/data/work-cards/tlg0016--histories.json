@@ -1,0 +1,44 @@
+{
+ "summary": "Herodotus recounts the growth of the Persian empire and the conflicts between Greeks and Persians, down to the Persian Wars. The work ranges over Egypt, Scythia, Libya and Asia in a series of ethnographic and narrative digressions. It opens with an enquiry into causes and preserves many stories in the voices of those who tell them.",
+ "date": "c. 440s–420s BCE (composition)",
+ "occasion": "Written history circulated in the Greek world",
+ "genre": "prose historiography (with narrative and ethnographic episodes)",
+ "setting": "The Mediterranean and Near East from Lydia to Egypt and Persia",
+ "characters": [
+  {
+   "name": "Croesus",
+   "note": "Lydian king whose fall opens the narrative."
+  },
+  {
+   "name": "Cyrus",
+   "note": "Founder of the Persian empire."
+  },
+  {
+   "name": "Xerxes",
+   "note": "Persian king who invades Greece."
+  },
+  {
+   "name": "Solon",
+   "note": "Athenian lawgiver, who appears in the Croesus episode."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "ἱστορία",
+   "note": "enquiry or investigation, the opening word of the work."
+  },
+  {
+   "lemma": "νόμος",
+   "note": "custom or law, central to the ethnographic descriptions."
+  },
+  {
+   "lemma": "τύραννος",
+   "note": "absolute ruler, a recurring political figure."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0016.tlg001 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

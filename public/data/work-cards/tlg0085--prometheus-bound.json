@@ -1,0 +1,48 @@
+{
+ "summary": "Prometheus, punished for giving fire to mortals, is bound to a cliff by Kratos and Hephaestus. He refuses to reveal a prophecy that threatens Zeus and endures the visits of Oceanus, Io and the chorus. The play examines tyranny, suffering, and resistance to divine power.",
+ "date": "c. 460–450 BCE (dating uncertain; authorship debated in antiquity)",
+ "occasion": "City Dionysia at Athens",
+ "genre": "tragedy",
+ "setting": "A desolate region at the edge of the world",
+ "characters": [
+  {
+   "name": "Prometheus",
+   "note": "Titan bound to the rock for helping mortals."
+  },
+  {
+   "name": "Kratos",
+   "note": "Power, who enforces Zeus' order."
+  },
+  {
+   "name": "Hephaestus",
+   "note": "God who fastens Prometheus to the cliff."
+  },
+  {
+   "name": "Io",
+   "note": "Wanderer driven by Hera's gadfly."
+  },
+  {
+   "name": "Oceanus",
+   "note": "Titan who offers sympathy."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "πῦρ",
+   "note": "fire, the gift Prometheus brought to humanity."
+  },
+  {
+   "lemma": "τέχνη",
+   "note": "craft or invention, taught by Prometheus to mortals."
+  },
+  {
+   "lemma": "τύραννος",
+   "note": "absolute ruler; Zeus is described as a new tyrant."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0085.tlg003 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

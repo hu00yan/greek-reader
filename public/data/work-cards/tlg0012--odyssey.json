@@ -1,0 +1,44 @@
+{
+ "summary": "The Odyssey relates the return of Odysseus from Troy to Ithaca after ten years of wandering, while his wife Penelope and son Telemachus face suitors at home. Its episodes include the Cyclops, Circe, the journey to the underworld, and the final contest of the bow. The poem explores cunning, hospitality, recognition and homecoming.",
+ "date": "c. 8th–7th century BCE (oral epic tradition)",
+ "occasion": "Epic recitation at festivals and elite gatherings",
+ "genre": "epic (dactylic hexameter)",
+ "setting": "The Mediterranean world of myth, and Ithaca",
+ "characters": [
+  {
+   "name": "Odysseus",
+   "note": "The wanderer, famed for cunning and endurance."
+  },
+  {
+   "name": "Penelope",
+   "note": "His wife, who delays the suitors at Ithaca."
+  },
+  {
+   "name": "Telemachus",
+   "note": "Their son, who searches for news of his father."
+  },
+  {
+   "name": "Athena",
+   "note": "Patron goddess who guides Odysseus and Telemachus."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "νόστος",
+   "note": "homecoming, the goal of the poem's journey."
+  },
+  {
+   "lemma": "μῆτις",
+   "note": "cunning intelligence, Odysseus' characteristic skill."
+  },
+  {
+   "lemma": "ξενία",
+   "note": "guest-friendship, the hospitality code tested throughout."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0012.tlg002 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

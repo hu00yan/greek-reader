@@ -1,0 +1,48 @@
+{
+ "summary": "The chorus of Argive elders recalls the sacrifice of Iphigenia as Clytemnestra awaits Agamemnon's return from Troy. Agamemnon enters with Cassandra and is killed inside the palace; Clytemnestra defends the murder as vengeance for their daughter. The play sets the house's curse within a wider meditation on war, justice, and sacrifice.",
+ "date": "458 BCE",
+ "occasion": "City Dionysia at Athens (Oresteia trilogy)",
+ "genre": "tragedy",
+ "setting": "Argos, before the palace of Atreus",
+ "characters": [
+  {
+   "name": "Agamemnon",
+   "note": "King of Argos, returning from Troy."
+  },
+  {
+   "name": "Clytemnestra",
+   "note": "His wife, who has planned his death."
+  },
+  {
+   "name": "Cassandra",
+   "note": "Trojan captive and prophetess brought home by Agamemnon."
+  },
+  {
+   "name": "Aegisthus",
+   "note": "Clytemnestra's partner and claimant to the house."
+  },
+  {
+   "name": "Chorus",
+   "note": "Argive elders who sing the parodos."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "δίκη",
+   "note": "justice or retribution, the trilogy's central term."
+  },
+  {
+   "lemma": "ἄτη",
+   "note": "ruin or delusion sent upon the house."
+  },
+  {
+   "lemma": "θυσία",
+   "note": "sacrifice, evoked by Iphigenia and the war."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0085.tlg005 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

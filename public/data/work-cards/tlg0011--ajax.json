@@ -1,0 +1,48 @@
+{
+ "summary": "Ajax, enraged that Achilles' arms were awarded to Odysseus, sets out to kill the Greek leaders but is maddened by Athena and slaughters cattle instead. When he recovers his sanity, shame drives him to suicide. The play's second half concerns the dispute over his burial and the meaning of honour.",
+ "date": "c. 450–440 BCE (dating debated)",
+ "occasion": "City Dionysia at Athens",
+ "genre": "tragedy",
+ "setting": "The Greek camp before Troy",
+ "characters": [
+  {
+   "name": "Ajax",
+   "note": "Great warrior, humiliated by the loss of the arms."
+  },
+  {
+   "name": "Athena",
+   "note": "Goddess who clouds Ajax's mind."
+  },
+  {
+   "name": "Odysseus",
+   "note": "Rival who has received Achilles' arms."
+  },
+  {
+   "name": "Tecmessa",
+   "note": "Ajax's captive partner, who pleads with him."
+  },
+  {
+   "name": "Teucer",
+   "note": "Ajax's half-brother, who defends his burial."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "αἰσχύνη",
+   "note": "shame or disgrace, the motive for Ajax's decision."
+  },
+  {
+   "lemma": "τιμή",
+   "note": "honour, at stake in the award of the arms."
+  },
+  {
+   "lemma": "μανία",
+   "note": "madness, sent by Athena."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0011.tlg003 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

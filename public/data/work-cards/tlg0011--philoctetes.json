@@ -1,0 +1,44 @@
+{
+ "summary": "Odysseus and Neoptolemus come to Lemnos to obtain Philoctetes' bow, which prophecy says is needed to take Troy. Neoptolemus is torn between the plan to trick the abandoned hero and his own sense of honour. The play turns on persuasion, trust, and the relation between means and ends.",
+ "date": "409 BCE",
+ "occasion": "City Dionysia at Athens",
+ "genre": "tragedy",
+ "setting": "A lonely island of Lemnos",
+ "characters": [
+  {
+   "name": "Philoctetes",
+   "note": "Greek archer abandoned on Lemnos with his wounded foot."
+  },
+  {
+   "name": "Neoptolemus",
+   "note": "Son of Achilles, sent to fetch him."
+  },
+  {
+   "name": "Odysseus",
+   "note": "The strategist who devises the deception."
+  },
+  {
+   "name": "Heracles",
+   "note": "Appears at the end to direct Philoctetes to Troy."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "τέχνη",
+   "note": "craft or skill; also the cunning strategy of persuasion."
+  },
+  {
+   "lemma": "φύσις",
+   "note": "nature; Neoptolemus' honesty is set against Odysseus' tactics."
+  },
+  {
+   "lemma": "πόνος",
+   "note": "toil or suffering, Philoctetes' condition on the island."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0011.tlg006 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

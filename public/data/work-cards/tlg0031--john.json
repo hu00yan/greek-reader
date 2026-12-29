@@ -1,0 +1,44 @@
+{
+ "summary": "The Gospel of John presents Jesus through a series of signs and extended discourses, from the wedding at Cana to the raising of Lazarus and the final supper. Its narrative emphasises light and darkness, belief and witness, and the love command. The passion and resurrection close the work.",
+ "date": "c. late 1st century CE (traditional scholarly estimates)",
+ "occasion": "Early Christian community text",
+ "genre": "gospel / narrative",
+ "setting": "Galilee, Samaria and Jerusalem",
+ "characters": [
+  {
+   "name": "Jesus",
+   "note": "Central figure of the gospel's signs and discourses."
+  },
+  {
+   "name": "John",
+   "note": "Disciple associated with the gospel in tradition."
+  },
+  {
+   "name": "Pilate",
+   "note": "Roman governor at the trial."
+  },
+  {
+   "name": "Mary Magdalene",
+   "note": "Witness to the resurrection in the closing chapters."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "λόγος",
+   "note": "word or reason, used of Jesus in the prologue."
+  },
+  {
+   "lemma": "φῶς",
+   "note": "light, paired with darkness in the gospel's imagery."
+  },
+  {
+   "lemma": "ζωή",
+   "note": "life, the gift associated with belief in the gospel."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0031.tlg004 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

@@ -1,0 +1,48 @@
+{
+ "summary": "Dionysus returns to Thebes disguised as a stranger to punish the family of Cadmus for denying his divinity. Pentheus, the young king, resists the new cult and is lured to the mountains, where the women of Thebes tear him apart. The play stages the encounter between civic order and ecstatic religion.",
+ "date": "405 BCE (posthumous production)",
+ "occasion": "City Dionysia at Athens",
+ "genre": "tragedy",
+ "setting": "Thebes and Mount Cithaeron",
+ "characters": [
+  {
+   "name": "Dionysus",
+   "note": "The god, disguised as a mortal stranger."
+  },
+  {
+   "name": "Pentheus",
+   "note": "King of Thebes, who opposes the cult."
+  },
+  {
+   "name": "Agave",
+   "note": "Pentheus' mother, leader of the Bacchic women."
+  },
+  {
+   "name": "Cadmus",
+   "note": "Former king and Pentheus' grandfather."
+  },
+  {
+   "name": "Teiresias",
+   "note": "The seer who accepts the new god."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "βάκχος",
+   "note": "Bacchus or Bacchic worshipper; the god's cult title."
+  },
+  {
+   "lemma": "μαινάς",
+   "note": "a woman possessed by Dionysus."
+  },
+  {
+   "lemma": "ὕβρις",
+   "note": "outrage or arrogance; Pentheus' resistance invites it."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0006.tlg017 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

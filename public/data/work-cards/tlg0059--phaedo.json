@@ -1,0 +1,48 @@
+{
+ "summary": "On the day of his execution, Socrates discusses the immortality of the soul with friends in prison. He argues that philosophy is preparation for death and responds to objections about the soul's survival. The dialogue ends with a moving account of his final hours.",
+ "date": "c. 380–370 BCE (dramatic date 399 BCE)",
+ "occasion": "Philosophical dialogue",
+ "genre": "prose dialogue",
+ "setting": "A prison in Athens",
+ "characters": [
+  {
+   "name": "Socrates",
+   "note": "Awaiting execution and leading the discussion."
+  },
+  {
+   "name": "Phaedo",
+   "note": "Narrator and companion of Socrates."
+  },
+  {
+   "name": "Simmias",
+   "note": "Interlocutor who raises an objection about the soul."
+  },
+  {
+   "name": "Cebes",
+   "note": "Interlocutor who asks for a fuller proof."
+  },
+  {
+   "name": "Crito",
+   "note": "Friend who asks how Socrates should be buried."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "ψυχή",
+   "note": "soul, whose immortality is debated."
+  },
+  {
+   "lemma": "θάνατος",
+   "note": "death, approached as a philosophical question."
+  },
+  {
+   "lemma": "φιλοσοφία",
+   "note": "the practice of dying and being dead, as the dialogue frames it."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0059.tlg004 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

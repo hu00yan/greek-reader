@@ -1,0 +1,52 @@
+{
+ "summary": "Antigone defies Creon's edict forbidding burial of her brother Polyneices and is condemned to death. The play stages the conflict between family obligation and civic authority, with Haemon, Teiresias and Eurydice drawn into the consequences. Its choral odes on human daring and the limits of law have made it a touchstone for readings of tragedy and politics.",
+ "date": "c. 442–441 BCE (conventional dating)",
+ "occasion": "City Dionysia at Athens",
+ "genre": "tragedy (iambic trimeter dialogue; lyric odes)",
+ "setting": "Thebes, before the palace of Creon",
+ "characters": [
+  {
+   "name": "Antigone",
+   "note": "Daughter of Oedipus, who insists on burying her brother."
+  },
+  {
+   "name": "Creon",
+   "note": "New ruler of Thebes, who forbids the burial."
+  },
+  {
+   "name": "Ismene",
+   "note": "Antigone's sister, more cautious under the edict."
+  },
+  {
+   "name": "Haemon",
+   "note": "Creon's son and Antigone's betrothed."
+  },
+  {
+   "name": "Teiresias",
+   "note": "The seer who warns Creon."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "δεινός",
+   "note": "strange, terrible, wondrous — the word that opens the first choral ode on humanity."
+  },
+  {
+   "lemma": "νόμος",
+   "note": "law, custom, or established way; contested between Creon and Antigone."
+  },
+  {
+   "lemma": "φύσις",
+   "note": "nature or natural kinship, opposed to civic decree in the play's arguments."
+  },
+  {
+   "lemma": "ὕβρις",
+   "note": "overreaching pride, a common tragic engine."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0011.tlg002 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

@@ -1,0 +1,44 @@
+{
+ "summary": "Xenophon narrates the expedition of the Ten Thousand, a Greek mercenary army hired by Cyrus the Younger against his brother Artaxerxes. After Cyrus dies at Cunaxa, the Greek commanders are killed and Xenophon helps lead the survivors back through hostile territory to the sea. The work combines military memoir with leadership and practical advice.",
+ "date": "c. 370s BCE (written after the events of 401–399 BCE)",
+ "occasion": "Written memoir of a military expedition",
+ "genre": "prose historiography / memoir",
+ "setting": "Asia Minor, Mesopotamia, Armenia and the Black Sea coast",
+ "characters": [
+  {
+   "name": "Xenophon",
+   "note": "Author and Greek officer who takes a leading role."
+  },
+  {
+   "name": "Cyrus the Younger",
+   "note": "Persian prince who hires the Greek force."
+  },
+  {
+   "name": "Clearchus",
+   "note": "Spartan commander of the Greeks, killed after Cunaxa."
+  },
+  {
+   "name": "Artaxerxes",
+   "note": "Persian king, brother of Cyrus."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "ἀνάβασις",
+   "note": "march up or expedition inland, the work's title."
+  },
+  {
+   "lemma": "στράτευμα",
+   "note": "army or expeditionary force."
+  },
+  {
+   "lemma": "σωτηρία",
+   "note": "safety or deliverance, the goal of the march home."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0032.tlg006 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

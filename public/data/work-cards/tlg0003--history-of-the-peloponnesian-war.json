@@ -1,0 +1,44 @@
+{
+ "summary": "Thucydides recounts the war between Athens and Sparta from 431 BCE, analysing the causes and the course of the conflict. The work includes speeches, and its most famous passages are the Melian dialogue and the account of civil war at Corcyra. Thucydides presents his history as a possession for all time and reflects on human nature under crisis.",
+ "date": "c. late 5th century BCE (unfinished at the author's death)",
+ "occasion": "Written history for readers",
+ "genre": "prose historiography",
+ "setting": "The Greek world during the Peloponnesian War",
+ "characters": [
+  {
+   "name": "Pericles",
+   "note": "Athenian leader whose funeral oration is reported."
+  },
+  {
+   "name": "Cleon",
+   "note": "Athenian demagogue prominent after Pericles."
+  },
+  {
+   "name": "Brasidas",
+   "note": "Spartan commander in the northern campaign."
+  },
+  {
+   "name": "Nicias",
+   "note": "Athenian general associated with the Sicilian expedition."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "πόλεμος",
+   "note": "war, the work's subject."
+  },
+  {
+   "lemma": "αἰτία",
+   "note": "cause or charge, central to Thucydides' analysis of the war's origins."
+  },
+  {
+   "lemma": "φύσις",
+   "note": "human nature, invoked to explain behaviour in crisis."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0003.tlg001 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

@@ -1,0 +1,48 @@
+{
+ "summary": "Phaedra, wife of Theseus, falls in love with her chaste stepson Hippolytus, a devotee of Artemis. When the secret is revealed, Phaedra dies after accusing him to Theseus, and the father's curse leads to Hippolytus' death. The play sets Aphrodite and Artemis against each other and examines speech, shame, and desire.",
+ "date": "428 BCE",
+ "occasion": "City Dionysia at Athens",
+ "genre": "tragedy",
+ "setting": "Troezen, before the palace of Theseus",
+ "characters": [
+  {
+   "name": "Hippolytus",
+   "note": "Son of Theseus, devoted to Artemis and chastity."
+  },
+  {
+   "name": "Phaedra",
+   "note": "Theseus' wife, afflicted by desire for Hippolytus."
+  },
+  {
+   "name": "Theseus",
+   "note": "King of Athens, deceived about his son."
+  },
+  {
+   "name": "Aphrodite",
+   "note": "Goddess whose anger sets the plot in motion."
+  },
+  {
+   "name": "Artemis",
+   "note": "Goddess honoured by Hippolytus."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "αἰδώς",
+   "note": "shame or reverence, central to Phaedra's dilemma."
+  },
+  {
+   "lemma": "ἔρως",
+   "note": "desire or love, the force Aphrodite unleashes."
+  },
+  {
+   "lemma": "σιγή",
+   "note": "silence, the promised secret that cannot hold."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0006.tlg005 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

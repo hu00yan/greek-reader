@@ -1,0 +1,44 @@
+{
+ "summary": "Oedipus, king of Thebes, investigates the murder of his predecessor Laius in order to lift a plague from the city. The inquiry turns upon his own origins and leads to the discovery that he has killed his father and married his mother. The play is a model of tragic plot construction and of the tension between human knowledge and divine knowledge.",
+ "date": "c. 429–425 BCE (conventional dating)",
+ "occasion": "City Dionysia at Athens",
+ "genre": "tragedy",
+ "setting": "Thebes, before the royal palace",
+ "characters": [
+  {
+   "name": "Oedipus",
+   "note": "Tyrant of Thebes, determined to find the killer of Laius."
+  },
+  {
+   "name": "Jocasta",
+   "note": "His wife and mother, who tries to stop the inquiry."
+  },
+  {
+   "name": "Creon",
+   "note": "Jocasta's brother, accused by Oedipus."
+  },
+  {
+   "name": "Teiresias",
+   "note": "The blind seer who reveals the truth."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "τύραννος",
+   "note": "absolute ruler; the play examines the ruler's claim to knowledge."
+  },
+  {
+   "lemma": "γνῶσις",
+   "note": "knowledge or recognition, central to the dramatic discovery."
+  },
+  {
+   "lemma": "τύχη",
+   "note": "chance or fortune, invoked against human planning."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0011.tlg004 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

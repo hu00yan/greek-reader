@@ -1,0 +1,44 @@
+{
+ "summary": "Medea, abandoned by Jason for the daughter of Creon, plans a terrible revenge. She secures refuge in Athens, sends poisoned gifts to the princess, and kills her own children. The play explores the collision of passion, reason, and the status of a foreign woman in a Greek city.",
+ "date": "431 BCE",
+ "occasion": "City Dionysia at Athens",
+ "genre": "tragedy",
+ "setting": "Corinth, before Jason's house",
+ "characters": [
+  {
+   "name": "Medea",
+   "note": "Sorceress from Colchis, Jason's abandoned wife."
+  },
+  {
+   "name": "Jason",
+   "note": "Greek hero who has left her for a royal marriage."
+  },
+  {
+   "name": "Creon",
+   "note": "King of Corinth, who orders Medea exiled."
+  },
+  {
+   "name": "Aegeus",
+   "note": "King of Athens, who promises her refuge."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "θυμός",
+   "note": "spirit or passionate anger, driving Medea's plan."
+  },
+  {
+   "lemma": "σοφία",
+   "note": "wisdom or cleverness, claimed by Medea and feared by others."
+  },
+  {
+   "lemma": "βαρβαρός",
+   "note": "non-Greek, foreign; Medea's status in Corinth."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0006.tlg003 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

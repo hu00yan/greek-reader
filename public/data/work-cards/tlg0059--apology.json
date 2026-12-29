@@ -1,0 +1,40 @@
+{
+ "summary": "Socrates defends his way of life before an Athenian jury after being accused of impiety and corrupting the young. He describes his questioning of citizens as a divine mission and rejects any promise to stop philosophising. After the guilty verdict he proposes a penalty and speaks to the jurors about death and virtue.",
+ "date": "c. 399 BCE (the trial); written version composed in the early 4th century BCE",
+ "occasion": "Written philosophical defence set at an Athenian trial",
+ "genre": "prose dialogue (Socratic apology)",
+ "setting": "An Athenian courtroom",
+ "characters": [
+  {
+   "name": "Socrates",
+   "note": "The defendant, speaking in his own defence."
+  },
+  {
+   "name": "Meletus",
+   "note": "One of the accusers named in the text."
+  },
+  {
+   "name": "Plato",
+   "note": "Author and narrator of the work."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "ἀπολογία",
+   "note": "defence speech, the work's genre and title."
+  },
+  {
+   "lemma": "φιλοσοφία",
+   "note": "the love of wisdom, Socrates' practice and mission."
+  },
+  {
+   "lemma": "ἀρετή",
+   "note": "virtue or excellence, the end of the examined life."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0059.tlg002 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

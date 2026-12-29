@@ -1,0 +1,44 @@
+{
+ "summary": "Electra waits in grief and anger at Mycenae for her brother Orestes, who is said to be dead. Orestes returns disguised and, with Electra's help, kills their mother Clytemnestra and her partner Aegisthus. The play examines memory, vengeance, and the cost of the house's cycle of violence.",
+ "date": "c. 420–410 BCE (conventional dating)",
+ "occasion": "City Dionysia at Athens",
+ "genre": "tragedy",
+ "setting": "Mycenae, before the palace",
+ "characters": [
+  {
+   "name": "Electra",
+   "note": "Daughter of Agamemnon and Clytemnestra, who longs for vengeance."
+  },
+  {
+   "name": "Orestes",
+   "note": "Her brother, returned to avenge their father."
+  },
+  {
+   "name": "Clytemnestra",
+   "note": "Their mother, who killed Agamemnon."
+  },
+  {
+   "name": "Chrysothemis",
+   "note": "Electra's more cautious sister."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "τιμωρία",
+   "note": "vengeance or requital, the play's driving claim."
+  },
+  {
+   "lemma": "πένθος",
+   "note": "grief, Electra's ongoing condition."
+  },
+  {
+   "lemma": "οἶκος",
+   "note": "household or family line, damaged by the murders."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0011.tlg005 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

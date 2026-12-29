@@ -1,0 +1,48 @@
+{
+ "summary": "At a drinking party in Athens, several speakers offer speeches in praise of Eros. The sequence moves from comic and rhetorical performances to Socrates' report of Diotima's teaching on love as the desire for the beautiful and immortal. Alcibiades bursts in and delivers a dramatic encomium of Socrates himself.",
+ "date": "c. 385–370 BCE (dramatic date 416 BCE)",
+ "occasion": "Philosophical dialogue set at a private symposium",
+ "genre": "prose dialogue (symposium literature)",
+ "setting": "A private house in Athens",
+ "characters": [
+  {
+   "name": "Socrates",
+   "note": "A guest whose speech reports Diotima's teaching."
+  },
+  {
+   "name": "Alcibiades",
+   "note": "Charismatic politician who arrives late."
+  },
+  {
+   "name": "Aristophanes",
+   "note": "Comic playwright who tells a myth of human halves."
+  },
+  {
+   "name": "Agathon",
+   "note": "Host and tragic poet, whose praise of Eros starts the contest."
+  },
+  {
+   "name": "Diotima",
+   "note": "Wise woman whose words Socrates reports."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "ἔρως",
+   "note": "desire or love, the shared subject of the speeches."
+  },
+  {
+   "lemma": "συμπόσιον",
+   "note": "drinking party, the setting and title."
+  },
+  {
+   "lemma": "καλός",
+   "note": "beautiful or noble, the object of erotic striving."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0059.tlg011 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}

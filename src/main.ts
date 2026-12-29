@@ -9,6 +9,7 @@ import { createProsodyToggle, loadProsody } from "./prosody";
 import { closeTranslation, openTranslation } from "./translation";
 import { loadParticles } from "./particles";
 import { loadMeters } from "./meters";
+import { loadWorkCard, renderWorkCard } from "./workcard";
 import { initDrawerWidth } from "./drawer-resize";
 import { closeLexicon, lexiconButton } from "./lexicon";
 import { initPaste } from "./paste";
@@ -125,7 +126,11 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   const group = node("span", "pager-group");
   group.append(prev, jump, next);
   pager.append(info, group);
-  app.replaceChildren(controls.root, heading, help, body, status, pager);
+  const workCardSlot = node("div", "work-card-slot");
+  app.replaceChildren(controls.root, heading, help, workCardSlot, body, status, pager);
+  void loadWorkCard(tlg, work.id).then((card) => {
+    if (current() && card) workCardSlot.replaceChildren(renderWorkCard(card));
+  });
 
   // Paged accumulation: pages append forward and pop backward, so scroll-back,
   // find-in-page and the translation drawer keep working across turns while

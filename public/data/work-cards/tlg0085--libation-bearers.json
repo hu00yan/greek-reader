@@ -1,0 +1,48 @@
+{
+ "summary": "Orestes returns to Argos on Apollo's command to avenge his father by killing Clytemnestra and Aegisthus. He meets Electra at Agamemnon's tomb, where the women bring libations, and the plan unfolds inside the palace. The play ends with Orestes pursued by the Erinyes.",
+ "date": "458 BCE",
+ "occasion": "City Dionysia at Athens (Oresteia trilogy)",
+ "genre": "tragedy",
+ "setting": "Argos, at the tomb and palace of Agamemnon",
+ "characters": [
+  {
+   "name": "Orestes",
+   "note": "Son of Agamemnon, returned to avenge him."
+  },
+  {
+   "name": "Electra",
+   "note": "His sister, who helps plan the revenge."
+  },
+  {
+   "name": "Clytemnestra",
+   "note": "Their mother, killed in the play."
+  },
+  {
+   "name": "Aegisthus",
+   "note": "Clytemnestra's partner, also killed."
+  },
+  {
+   "name": "Pylades",
+   "note": "Orestes' companion, who supports him."
+  }
+ ],
+ "keyTerms": [
+  {
+   "lemma": "χοή",
+   "note": "libation or pouring of drink for the dead; the play's title refers to the women bringing libations to Agamemnon's tomb."
+  },
+  {
+   "lemma": "δίκη",
+   "note": "justice as retribution, weighed against blood guilt."
+  },
+  {
+   "lemma": "Ἐρινύς",
+   "note": "avenging spirit, appearing to Orestes at the end."
+  }
+ ],
+ "sources": [
+  "Perseus Digital Library, urn:cts:greekLit:tlg0085.tlg006 (Greek text in this corpus)",
+  "LSJ entries cited in keyTerms"
+ ],
+ "reviewed": false
+}
