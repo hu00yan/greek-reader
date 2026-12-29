@@ -41,7 +41,9 @@ def main() -> int:
     deinos = load_entry("δεινόσ")
     assert deinos and deinos["total"] >= 1000, "δεινός missing/too rare"
     ant = deinos["works"].get("tlg0011--antigone")
-    assert ant and ant["n"] == 13, f"Antigone δεινός count expected 13, got {ant}"
+    # 14 after the AGDT treebank lemma override (one aligned token whose prior
+    # top-1 had drifted; previously 13). Treebank lines are authoritative.
+    assert ant and ant["n"] == 14, f"Antigone δεινός count expected 14, got {ant}"
     assert ant["ex"], "Antigone δεινός needs an example"
     ex = ant["ex"][0]
     words = unit_words("tlg0011", "antigone", ex["ref"])

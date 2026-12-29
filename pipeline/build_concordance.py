@@ -4,7 +4,10 @@ For every token in public/data/texts/*/*.json we pick its lemma by the
 shipped parse-ranking priors (surface key = strip_accents + drop elision
 apostrophes) with a morphological fallback: a surface with exactly one
 candidate lemma uses that lemma; ambiguous surfaces with no prior are
-skipped. Counts are exact per work; example lines are capped (2 per work,
+skipped. Where the work has aligned AGDT 2.1 syntax data
+(public/data/syntax/<tlg>--<work>.json, built by pipeline/build_syntax.py),
+the treebank lemma for that aligned token is authoritative and overrides the
+heuristic (removing the ~4.8% prior errors measured against the treebank). Counts are exact per work; example lines are capped (2 per work,
 24 per lemma, priority works scanned first) to keep the shards bounded.
 
 Output shard key: first two ASCII letters of the Beta-Code transliteration
@@ -38,6 +41,7 @@ from build_priors import lemma_key  # noqa: E402
 TEXTS = os.path.join(REPO, "public", "data", "texts")
 MORPH = os.path.join(REPO, "public", "data", "morph")
 PRIORS = os.path.join(REPO, "public", "data", "priors")
+SYNTAX = os.path.join(REPO, "public", "data", "syntax")
 OUT = os.path.join(REPO, "public", "data", "concord")
 
 MAX_EX_PER_WORK = 1
@@ -78,6 +82,21 @@ def load_priors() -> dict[str, list]:
     return priors
 
 
+def load_treebank_lemmas() -> dict[tuple[str, str], list[str]]:
+    """(workKey, ref) -> per-token lemma keys from aligned AGDT syntax data."""
+    out: dict[tuple[str, str], list[str]] = {}
+    for path in glob.glob(os.path.join(SYNTAX, "*.json")):
+        wk = os.path.basename(path)[:-5]
+        try:
+            d = json.load(open(path, encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for ref, unit in (d.get("units") or {}).items():
+            toks = unit.get("tokens") or []
+            out[(wk, ref)] = [lemma_key(t.get("lemma") or "") for t in toks]
+    return out
+
+
 def build_mapper(priors: dict[str, list], morph: dict[str, list[dict]]):
     cache: dict[str, str | None] = {}
     unmapped = 0
@@ -113,7 +132,9 @@ def main() -> None:
     print("loading morph + priors...", flush=True)
     morph = load_morph()
     priors = load_priors()
+    tb_lemmas = load_treebank_lemmas()
     map_token, stats = build_mapper(priors, morph)
+    n_tb_override = 0
 
     files = glob.glob(os.path.join(TEXTS, "*", "*.json"))
 
@@ -127,6 +148,7 @@ def main() -> None:
     # lemma -> {"total": int, "ex_count": int, "works": {wk: {"n": int, "ex": []}}}
     data: dict[str, dict] = {}
     n_files = n_units = n_tokens = 0
+    n_tb_override = 0
 
     for fp in files:
         rel = os.path.relpath(fp, TEXTS).split(os.sep)
@@ -143,9 +165,17 @@ def main() -> None:
             n_units += 1
             words = unit.get("words") or []
             ref = unit.get("ref") or ""
+            tb = tb_lemmas.get((wk, ref))
+            if tb is not None and len(tb) != len(words):
+                tb = None
             for j, form in enumerate(words):
                 n_tokens += 1
-                lemma = map_token(form)
+                lemma = None
+                if tb is not None and tb[j]:
+                    lemma = tb[j]
+                    n_tb_override += 1
+                else:
+                    lemma = map_token(form)
                 if not lemma:
                     continue
                 entry = data.get(lemma)
@@ -217,7 +247,8 @@ def main() -> None:
     mapped, unmapped = stats()
     print(f"wrote {len(shards)} shards ({written} changed), {len(data)} lemmas, "
           f"{total_bytes / 1e6:.1f} MB, {n_files} files, {n_units} units, "
-          f"{n_tokens} tokens; surfaces mapped={mapped} unmapped={unmapped}")
+          f"{n_tokens} tokens; surfaces mapped={mapped} unmapped={unmapped}; "
+          f"treebank lemma overrides={n_tb_override}")
 
 
 if __name__ == "__main__":
