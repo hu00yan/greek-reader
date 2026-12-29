@@ -13,8 +13,8 @@ import { meterNote } from "./meter-notes";
 import { loadConcordance, type ConcordEntry, type ConcordExample } from "./concordance";
 import { summarizeWordInWork, translationSnippet } from "./dossier";
 import {
-  currentSyntax, isSyntaxEnabled, onSyntaxToggle, sentenceUnits,
-  syntaxSubtree, syntaxWordInfo,
+  currentSyntax, isSyntaxEnabled, loadSyntax, onSyntaxToggle, sentenceUnits,
+  setCurrentSyntax, syntaxSubtree, syntaxWordInfo,
 } from "./syntax";
 import { deprelLabel } from "./deprel";
 import {
@@ -1898,6 +1898,15 @@ async function assembleAutoNotes(unit: Unit, ctx: RenderCtx): Promise<{ file: No
       const fresh = await prepare([unit]);
       mergeCtx(ctx, fresh.morph, fresh.gloss, fresh.prior);
     } catch { /* fall through with available data */ }
+  }
+  // Syntax data loads after the first paint; wait for it so aligned tokens
+  // use the AGDT treebank lemma instead of the prior's top-1 guess.
+  if (!currentSyntax() && workKey.includes("--")) {
+    const [tlg, wid] = workKey.split("--");
+    try {
+      const syn = await loadSyntax(tlg, wid);
+      if (syn) setCurrentSyntax(syn);
+    } catch { /* no syntax data */ }
   }
   const words: NotesPassage["words"] = [];
   const seen = new Set<string>();
