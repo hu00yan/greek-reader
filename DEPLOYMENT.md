@@ -108,6 +108,15 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-29 21:28 CST: Pushed commit `549285a` (reader features: find in
+  text, expandable lexicon cards, known-words panel) to `main`; Cloudflare
+  Pages Git-integration check `success`, production deployed. Local checks:
+  `npx tsc --noEmit`, `node tests/unit/find-text.test.ts`,
+  `node tests/unit/parse-rank.test.ts`, `python3 pipeline/test_priors.py`,
+  `npm run build` (vite + postbuild slim). Live probes on
+  `https://interlinear-greek.pages.dev`: Find box in Iliad 1.1 (`θεα` → 1/74,
+  current hit is θεὰ), Known-list button in the vocab toolbar, lexicon `θεα`
+  first card is θεά and expands to the full merged analysis + senses.
 - 2026-12-29 17:09 CST: Pushed commit `3822751` (parse-ranking priors) to
   `main`; the Cloudflare Pages Git-integration check completed `success` and
   auto-deployed production (`https://interlinear-greek.pages.dev`). Local
