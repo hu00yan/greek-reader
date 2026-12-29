@@ -108,6 +108,17 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-30 00:20 CST: Pushed `a07b33c`, `58ae120`, `92b6136`: work-card
+  character attestation (translation name/alias or Greek lemma) with
+  aliases/Greek names added; notes gate checks every prose "Line N" reference
+  belongs to the passage; client auto-notes wait for AGDT syntax and use
+  treebank-gold lemmas (loading LSJ glosses for those lemmas when present);
+  badges now read "Evidence-gated · prose draft" / "editorial prose · facts
+  checked". Checks: tsc, all unit + pipeline tests (workcards 22 cards /
+  characters attested; notes 13 forms, 13 LSJ, 16 line refs; auto-eval 10/10
+  cold authors 0 errors), `npm run build`; Cloudflare Pages `success`. Live
+  probe Iliad 1.11 auto notes: treebank evidence + Χρύσην (Χρύσης) with honest
+  "no gloss loaded (uncertain)" because LSJ has no Χρύσης entry.
 - 2026-12-30 00:02 CST: Pushed verification-cost improvements `3b6e0e2`
   (concordance uses AGDT treebank lemmas for aligned tokens: agreement with
   treebank gold 95.2% → 100% on aligned tokens; all 30,924 syntax units now
