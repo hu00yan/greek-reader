@@ -11,7 +11,11 @@
   },
   {
    "name": "Cyrus the Younger",
-   "note": "Persian prince who hires the Greek force."
+   "note": "Persian prince who hires the Greek force.",
+   "greek": "Κῦρος",
+   "aliases": [
+    "Cyrus"
+   ]
   },
   {
    "name": "Clearchus",

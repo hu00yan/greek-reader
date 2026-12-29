@@ -1762,8 +1762,8 @@ function notesPassageBody(body: El, file: NotesFile, passage: NotesPassage): voi
     badge.title = "Every word, gloss, syntax relation and translation is taken directly from shipped local data; no model or human prose review.";
     body.appendChild(badge);
   } else if (!file.reviewed) {
-    const badge = el("span", "notes-badge", "Unreviewed draft");
-    badge.title = `model: ${file.model} · prompt ${file.promptVersion}`;
+    const badge = el("span", "notes-badge", "Evidence-gated · prose draft");
+    badge.title = `Structured facts pass pipeline/build_notes.py --check (forms, lemmas, LSJ labels, meter, treebank, line refs); prose is editorial. model: ${file.model}`;
     body.appendChild(badge);
   }
   const tabs = el("div", "notes-tabs");
@@ -1902,10 +1902,14 @@ async function assembleAutoNotes(unit: Unit, ctx: RenderCtx): Promise<{ file: No
   const words: NotesPassage["words"] = [];
   const seen = new Set<string>();
   const wordBits: string[] = [];
-  for (const w of unit.words) {
+  const synEarly = currentSyntax()?.units?.[ref];
+  const synAligned = synEarly && synEarly.tokens.length === unit.words.length
+    ? synEarly.tokens : null;
+  for (let wi = 0; wi < unit.words.length; wi++) {
+    const w = unit.words[wi];
     const ps = ctx.morph.get(stripAccents(w)) ?? [];
-    let lemma = "";
-    if (ps.length) lemma = ps[rankParses(ps, stripAccents(w), ctx)[0]]?.l ?? "";
+    const gold = synAligned?.[wi]?.lemma ?? "";
+    const lemma = gold || (ps.length ? ps[rankParses(ps, stripAccents(w), ctx)[0]]?.l ?? "" : "");
     if (!lemma) continue;
     const key = lemmaKey(lemma);
     const gl = glossLookup(ctx.gloss, lemma);
@@ -1920,7 +1924,8 @@ async function assembleAutoNotes(unit: Unit, ctx: RenderCtx): Promise<{ file: No
         form: w,
         lemma,
         sense: gl ? `${gl.g} (shipped LSJ, s.v. ${gl.u})` : "no gloss loaded (uncertain)",
-        note: "top ranked parse for this form; gloss verbatim from the shipped LSJ index.",
+        note: gold ? "AGDT treebank lemma for this aligned token; gloss verbatim from the shipped LSJ index."
+          : "top ranked parse for this form; gloss verbatim from the shipped LSJ index.",
       });
     }
   }

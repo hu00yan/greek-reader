@@ -48,8 +48,8 @@ export function renderWorkCard(card: WorkCard): El {
   const details = el("details", "work-card");
   const summary = el("summary", "work-card-summary", "About this work");
   if (!card.reviewed) {
-    const badge = el("span", "work-card-draft", "draft · unreviewed");
-    badge.title = "Editorial summary draft; catalog URN, key-term corpus attestation and gloss lookups are auto-checked by pipeline/test_workcards.py.";
+    const badge = el("span", "work-card-draft", "editorial prose · facts checked");
+    badge.title = "Catalog URN, key-term corpus attestation + gloss lookup, and character attestation (translation or Greek) are auto-checked by pipeline/test_workcards.py; summary prose is editorial.";
     summary.appendChild(badge);
   }
   details.appendChild(summary);

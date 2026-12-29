@@ -7,19 +7,23 @@
  "characters": [
   {
    "name": "Socrates",
-   "note": "Main speaker of the dialogue."
+   "note": "Main speaker of the dialogue.",
+   "greek": "Σωκράτης"
   },
   {
    "name": "Glaucon",
-   "note": "Socrates' main interlocutor in the central books."
+   "note": "Socrates' main interlocutor in the central books.",
+   "greek": "Γλαύκων"
   },
   {
    "name": "Adeimantus",
-   "note": "Glaucon's brother, who raises objections."
+   "note": "Glaucon's brother, who raises objections.",
+   "greek": "Ἀδείμαντος"
   },
   {
    "name": "Thrasymachus",
-   "note": "Sophist who defends the rule of the stronger."
+   "note": "Sophist who defends the rule of the stronger.",
+   "greek": "Θρασύμαχος"
   }
  ],
  "keyTerms": [

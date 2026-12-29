@@ -321,6 +321,24 @@ def validate_passage(p: dict, work_key: str, all_units: dict[str, list[str]],
 
     if not isinstance(p["form"], list) or not p["form"]:
         errors.append(f"{work_key} {p['ref']}: form notes empty")
+    # Every "Line N" / "Lines N-M" mention in syntax/form prose must point to
+    # a unit line that actually belongs to this passage.
+    unit_lines: set[int] = set()
+    for ref in p["units"]:
+        nums = re.findall(r"\d+", ref)
+        if nums:
+            unit_lines.add(int(nums[-1]))
+    if unit_lines:
+        for note in list(p["syntax"]) + list(p["form"]):
+            for m in re.finditer(r"\bLines?\s+(\d+)(?:\s*[-–]\s*(\d+))?", str(note)):
+                a = int(m.group(1))
+                b = int(m.group(2)) if m.group(2) else a
+                for ln in range(a, b + 1):
+                    if ln not in unit_lines:
+                        errors.append(
+                            f"{work_key} {p['ref']}: line reference {ln} not in passage units")
+                        break
+            stats["line_refs_checked"] += 1
     meter_claims = ("iambic trimeter", "dactylic hexameter")
     known_meters = {meter_for(work_key, r) for r in p["units"]} - {None}
     for note in p["form"]:
@@ -364,7 +382,7 @@ def validate_passage(p: dict, work_key: str, all_units: dict[str, list[str]],
 
 def make_stats() -> dict:
     return {"forms_checked": 0, "lsj_checked": 0, "meter_checked": 0,
-            "treebank_checked": 0, "passages": 0}
+            "treebank_checked": 0, "line_refs_checked": 0, "passages": 0}
 
 
 def check_all() -> int:
@@ -403,7 +421,8 @@ def check_all() -> int:
         return 1
     print(f"ok: {len(paths)} notes files / {stats['passages']} passages validated "
           f"(forms={stats['forms_checked']}, LSJ={stats['lsj_checked']}, "
-          f"meters={stats['meter_checked']}, treebank={stats['treebank_checked']})")
+          f"meters={stats['meter_checked']}, treebank={stats['treebank_checked']}, "
+          f"line_refs={stats['line_refs_checked']})")
     return 0
 
 

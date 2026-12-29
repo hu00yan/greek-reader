@@ -7,19 +7,23 @@
  "characters": [
   {
    "name": "Jason",
-   "note": "Leader of the Argonauts, sent for the Fleece."
+   "note": "Leader of the Argonauts, sent for the Fleece.",
+   "greek": "Ἰάσων"
   },
   {
    "name": "Medea",
-   "note": "Daughter of Aeetes, who helps Jason and flees with him."
+   "note": "Daughter of Aeetes, who helps Jason and flees with him.",
+   "greek": "Μήδεια"
   },
   {
    "name": "Aeetes",
-   "note": "King of Colchis, who sets the tasks."
+   "note": "King of Colchis, who sets the tasks.",
+   "greek": "Αἰήτης"
   },
   {
    "name": "Hera",
-   "note": "Goddess who aids Jason and Medea."
+   "note": "Goddess who aids Jason and Medea.",
+   "greek": "Ἥρα"
   }
  ],
  "keyTerms": [

@@ -19,6 +19,8 @@ unreliable. Instead, notes have two layers:
      the passage's units;
    - where AGDT syntax data aligns a token, the note lemma must agree with the
      treebank lemma;
+   - every "Line N / Lines N–M" reference in syntax/form prose must point to
+     a line that belongs to the passage;
    - evidence `lsj` refs must resolve in the gloss index; any evidence quote
      must occur in the Greek bundle (`quoteCheck`).
    Debate/reception entries are empty until a real source is curated, so no
@@ -37,7 +39,8 @@ unreliable. Instead, notes have two layers:
 
 - `python3 pipeline/build_notes.py --check`:
   2 curated passages (Antigone 1–10; Iliad 1.1–10) — 13 word forms, 13 LSJ
-  citations, 2 meter claims, 12 treebank lemma comparisons, 0 failures.
+  citations, 2 meter claims, 12 treebank lemma comparisons, 16 line-reference
+  blocks, 0 failures.
 - `python3 pipeline/build_notes.py --eval-auto`:
   10 passages generated and re-validated with the same gates — Antigone 1–10,
   Iliad 1.1–10, Antigone 441–445, Iliad 1.11–15, Medea 1–5, and five

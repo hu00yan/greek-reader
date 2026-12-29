@@ -11,7 +11,11 @@
   },
   {
    "name": "Jocasta",
-   "note": "His wife and mother, who tries to stop the inquiry."
+   "note": "His wife and mother, who tries to stop the inquiry.",
+   "aliases": [
+    "Iocasta"
+   ],
+   "greek": "Ἰοκάστη"
   },
   {
    "name": "Creon",

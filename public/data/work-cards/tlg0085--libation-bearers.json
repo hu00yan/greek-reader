@@ -15,7 +15,11 @@
   },
   {
    "name": "Clytemnestra",
-   "note": "Their mother, killed in the play."
+   "note": "Their mother, killed in the play.",
+   "aliases": [
+    "Clytaemestra"
+   ],
+   "greek": "Κλυταιμήστρα"
   },
   {
    "name": "Aegisthus",

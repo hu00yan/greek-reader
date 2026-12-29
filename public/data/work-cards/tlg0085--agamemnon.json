@@ -11,19 +11,29 @@
   },
   {
    "name": "Clytemnestra",
-   "note": "His wife, who has planned his death."
+   "note": "His wife, who has planned his death.",
+   "greek": "Κλυταιμνήστρα"
   },
   {
    "name": "Cassandra",
-   "note": "Trojan captive and prophetess brought home by Agamemnon."
+   "note": "Trojan captive and prophetess brought home by Agamemnon.",
+   "aliases": [
+    "Kassandra"
+   ],
+   "greek": "Κασσάνδρα"
   },
   {
    "name": "Aegisthus",
-   "note": "Clytemnestra's partner and claimant to the house."
+   "note": "Clytemnestra's partner and claimant to the house.",
+   "aliases": [
+    "Aigisthos"
+   ],
+   "greek": "Αἴγισθος"
   },
   {
    "name": "Chorus",
-   "note": "Argive elders who sing the parodos."
+   "note": "Argive elders who sing the parodos.",
+   "greek": "Χορός"
   }
  ],
  "keyTerms": [

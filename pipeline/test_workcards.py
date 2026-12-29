@@ -5,13 +5,17 @@ Beyond schema, this verifies structured facts without human review:
   - work keys exist in catalog.json and sources carry the catalog CTS urn;
   - every keyTerms lemma occurs in the work's own Greek text (accent-folded
     lemma mapping from priors/morph, same mapper as the concordance);
-  - every keyTerms lemma resolves to a shipped LSJ gloss entry.
+  - every keyTerms lemma resolves to a shipped LSJ gloss entry;
+  - every character is attested either in the work's shipped English
+    translation (name or alias) or, when a `greek` lemma is given, in the
+    work's mapped Greek lemmas.
 """
 from __future__ import annotations
 
 import glob
 import json
 import os
+import re
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -83,6 +87,24 @@ def main() -> int:
         shard = gloss_cache[letter]
         return lemma_key(lemma) in shard or sk in shard
 
+    trans_cache: dict[str, str] = {}
+
+    def english_text(wk: str) -> str:
+        if wk in trans_cache:
+            return trans_cache[wk]
+        w = works[wk]
+        files_tr = (w.get("translation") or {}).get("files") or []
+        blob = []
+        for f in files_tr:
+            try:
+                d = json.load(open(os.path.join(REPO, "public", "data", f), encoding="utf-8"))
+                for u in d.get("units", []):
+                    blob.append(str(u.get("text") or u.get("w") or ""))
+            except (OSError, ValueError):
+                pass
+        trans_cache[wk] = " ".join(blob).lower()
+        return trans_cache[wk]
+
     for fp in files:
         key = os.path.basename(fp)[:-5]
         assert key in works, f"{key} not in catalog"
@@ -101,9 +123,19 @@ def main() -> int:
             assert has_gloss(t["lemma"]), f"{key}: keyTerm {t['lemma']} missing from gloss index"
             assert strip_accents(lemma_key(t["lemma"])) in present, (
                 f"{key}: keyTerm {t['lemma']} does not occur in the work's Greek text")
+        eng = english_text(key)
         for c in card["characters"]:
             assert c.get("name") and c.get("note"), f"{key}: bad character {c}"
-    print(f"ok: {len(files)} work cards; schema, catalog URNs, keyTerms attested in each work + gloss lookup verified")
+            names = [c["name"], *c.get("aliases", [])]
+            ok_eng = bool(eng) and any(
+                re.search(r"\b" + re.escape(n.lower()) + r"\b", eng) for n in names)
+            ok_greek = False
+            gk = c.get("greek")
+            if gk:
+                ok_greek = strip_accents(lemma_key(gk)) in present
+            assert ok_eng or ok_greek, (
+                f"{key}: character {c['name']} not attested in translation or Greek text")
+    print(f"ok: {len(files)} work cards; schema, URNs, keyTerms attested in each work + gloss lookup, characters attested (translation/Greek)")
     return 0
 
 

@@ -19,7 +19,11 @@
   },
   {
    "name": "Cadmus",
-   "note": "Former king and Pentheus' grandfather."
+   "note": "Former king and Pentheus' grandfather.",
+   "aliases": [
+    "Kadmos"
+   ],
+   "greek": "Κάδμος"
   },
   {
    "name": "Teiresias",

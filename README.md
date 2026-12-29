@@ -43,9 +43,11 @@ under every single word — entirely from static JSON, with no backend.
 - **Meter metadata** — confident meter sections (`public/data/meters.json`)
   label refs (e.g. iambic trimeter / lyric) and lyric passages say scansion is
   not automatic instead of drawing misleading foot pipes.
-- **Work cards** — 22 flagship works carry an "About this work" draft card
+- **Work cards** — 22 flagship works carry an "About this work" card
   (`public/data/work-cards/`) with date, occasion, characters, clickable key
-  terms and sources.
+  terms and sources. Tests auto-verify catalog URNs, key-term attestation in
+  the work's Greek text + LSJ lookup, and character attestation in the
+  translation or Greek lemmas; prose is labelled editorial.
 - **Translation comparison** — Iliad and Odyssey ship Butler's public-domain
   prose translation beside Murray's in the English drawer, with a side-by-side
   toggle and word-level diff highlighting.
@@ -59,7 +61,8 @@ under every single word — entirely from static JSON, with no backend.
   (form in passage, lemma candidate, LSJ lemma+section label, meter against
   meters.json, treebank lemma agreement, quoteCheck) — see
   `pipeline/build_notes.py`, `pipeline/prompts/close-reading-v1.md`,
-  `pipeline/notes-eval.md`.
+  `pipeline/notes-eval.md`. Auto-assembled notes prefer the AGDT treebank
+  lemma where a unit is aligned, matching the pipeline generator.
 - **Paste & Parse** — tokenise and analyse arbitrary Greek text on the fly
   (elision-aware tokenizer; reports how many tokens Morpheus could not
   parse).

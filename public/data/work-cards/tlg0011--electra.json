@@ -15,7 +15,11 @@
   },
   {
    "name": "Clytemnestra",
-   "note": "Their mother, who killed Agamemnon."
+   "note": "Their mother, who killed Agamemnon.",
+   "aliases": [
+    "Clytaemnestra"
+   ],
+   "greek": "Κλυταιμνήστρα"
   },
   {
    "name": "Chrysothemis",
