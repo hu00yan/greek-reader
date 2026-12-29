@@ -1914,6 +1914,17 @@ async function assembleAutoNotes(unit: Unit, ctx: RenderCtx): Promise<{ file: No
   const synEarly = currentSyntax()?.units?.[ref];
   const synAligned = synEarly && synEarly.tokens.length === unit.words.length
     ? synEarly.tokens : null;
+  if (synAligned) {
+    const needGloss = Array.from(new Set(
+      synAligned.map((t) => t.lemma).filter((l) => l && !glossLookup(ctx.gloss, l)),
+    ));
+    if (needGloss.length) {
+      try {
+        const got = await loadGloss(needGloss);
+        for (const [k, v] of got) if (!ctx.gloss.has(k)) ctx.gloss.set(k, v);
+      } catch { /* gloss stays missing -> uncertain */ }
+    }
+  }
   for (let wi = 0; wi < unit.words.length; wi++) {
     const w = unit.words[wi];
     const ps = ctx.morph.get(stripAccents(w)) ?? [];
