@@ -10,6 +10,7 @@ import { lemmaKey, rankParses, scoreParse, type PriorMap } from "./parse-rank";
 import { particleFor, particleRefHref, type Particle } from "./particles";
 import { isLyricMeter, meterFor } from "./meters";
 import { meterNote } from "./meter-notes";
+import { loadConcordance, type ConcordEntry, type ConcordExample } from "./concordance";
 export { diffTokens, lemmaCount, mergeFeatures };
 export type { Gloss };
 import { applyClasses, attachChip, isKnown, markKnown, toolbarControls, unmarkKnown } from "./vocab";
@@ -551,6 +552,11 @@ function aiButtonForUnit(unit: Unit): El {
 
 let currentProsodyWorkId: string | null = null;
 let currentMeterKey: string | null = null;
+let currentConcordWorkKey: string | null = null;
+
+export function setConcordWorkKey(key: string | null): void {
+  currentConcordWorkKey = key;
+}
 
 export function setProsodyWorkId(id: string | null): void {
   currentProsodyWorkId = id;
@@ -1560,6 +1566,84 @@ function openParticlePanel(p: Particle): void {
   panelEl.querySelector<HTMLButtonElement>(".close-btn")?.focus();
 }
 
+/** Jump to a concordance example: same-work rows scroll if already painted,
+ *  otherwise route to the work/ref deep link. */
+function jumpToConcordExample(workKey: string, ref: string): void {
+  const [tlg, id] = workKey.split("--");
+  if (!tlg || !id) return;
+  if (workKey === currentConcordWorkKey) {
+    const row = document.querySelector<HTMLElement>(
+      `#app [data-unit-ref="${CSS.escape(ref)}"]`);
+    if (row) {
+      row.scrollIntoView({ block: "center" });
+      row.classList.add("ref-flash");
+      setTimeout(() => row.classList.remove("ref-flash"), 1200);
+      hidePanel();
+      return;
+    }
+  }
+  location.hash = `#/${tlg}/${id}?ref=${encodeURIComponent(ref)}`;
+  hidePanel();
+}
+
+function concordCtxEl(ex: ConcordExample): El {
+  const span = el("span", "concord-ctx");
+  span.lang = "grc";
+  const k = typeof ex.k === "number" ? ex.k : -1;
+  ex.ctx.forEach((w, i) => {
+    if (i) span.appendChild(document.createTextNode(" "));
+    if (i === k) span.appendChild(el("strong", "concord-hit", w));
+    else span.appendChild(document.createTextNode(w));
+  });
+  return span;
+}
+
+function concordExampleRow(workKey: string, ex: ConcordExample): El {
+  const row = el("button", "concord-row") as HTMLButtonElement;
+  row.type = "button";
+  row.title = `Open ${workKey.replace("--", " ")} ${ex.ref}`;
+  row.appendChild(el("span", "concord-ref", ex.ref));
+  row.appendChild(concordCtxEl(ex));
+  row.addEventListener("click", () => jumpToConcordExample(workKey, ex.ref));
+  return row;
+}
+
+function concordBlock(lemma: string, entry: ConcordEntry): El {
+  const block = el("div", "concord-block");
+  block.appendChild(el("h3", undefined, `Concordance — ${lemma} (corpus ×${entry.total})`));
+  const wk = currentConcordWorkKey;
+  if (wk && entry.works[wk]) {
+    const w = entry.works[wk];
+    block.appendChild(el("div", "concord-sub", `In this work ×${w.n}`));
+    if (w.ex.length) {
+      for (const ex of w.ex.slice(0, 3)) block.appendChild(concordExampleRow(wk, ex));
+    } else {
+      block.appendChild(el("p", "word-form", "No example line indexed for this work."));
+    }
+  }
+  const others: Array<{ wk: string; ex: ConcordExample }> = [];
+  for (const [workKey, w] of Object.entries(entry.works)) {
+    if (workKey === wk) continue;
+    for (const ex of w.ex) others.push({ wk: workKey, ex });
+  }
+  if (others.length) {
+    block.appendChild(el("div", "concord-sub", "Elsewhere in the corpus"));
+    for (const { wk: workKey, ex } of others.slice(0, 8)) {
+      const row = concordExampleRow(workKey, ex);
+      row.prepend(el("span", "concord-work", workKey.replace("--", " ")));
+      block.appendChild(row);
+    }
+  }
+  const counts = Object.entries(entry.works)
+    .filter(([k]) => k !== wk)
+    .sort((a, b) => b[1].n - a[1].n)
+    .slice(0, 5)
+    .map(([k, w]) => `${k.split("--").pop()} ${w.n}`)
+    .join(" · ");
+  if (counts) block.appendChild(el("p", "concord-counts", `Top works: ${counts}`));
+  return block;
+}
+
 function openPanel(span: El, word: string, ctx: RenderCtx): void {
   const p = ensurePanel();
   const body = p.querySelector(".panel-body") as El;
@@ -1673,6 +1757,37 @@ function openPanel(span: El, word: string, ctx: RenderCtx): void {
         entry.appendChild(el("div", "dict-gloss dict-gloss-more", extra));
       }
       body.appendChild(entry);
+    }
+  }
+
+  // Concordance (T3/T10): corpus counts + in-work examples, lazily loaded
+  // from the lemma's shard; stale responses for a closed/switched panel drop.
+  if (parses.length) {
+    const wantWord = word;
+    const seenKeys = new Set<string>();
+    const concordLemmas: Array<{ lemma: string; key: string }> = [];
+    for (const i of rankParses(parses, stripped, ctx)) {
+      const l = parses[i].l;
+      const k = lemmaKey(l || "");
+      if (!l || !k || seenKeys.has(k)) continue;
+      seenKeys.add(k);
+      concordLemmas.push({ lemma: l, key: k });
+      if (concordLemmas.length >= 2) break;
+    }
+    if (concordLemmas.length) {
+      const host = el("div", "concord-host");
+      body.appendChild(host);
+      void (async () => {
+        const blocks: El[] = [];
+        for (const { lemma, key } of concordLemmas) {
+          const entry = await loadConcordance(lemma, key);
+          if (entry) blocks.push(concordBlock(lemma, entry));
+        }
+        if (!panel || panel.classList.contains("hidden")) return;
+        if ((body.querySelector("h2")?.textContent ?? "") !== wantWord) return;
+        for (const b of blocks) host.appendChild(b);
+        if (!host.childElementCount) host.remove();
+      })();
     }
   }
 

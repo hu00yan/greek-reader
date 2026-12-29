@@ -3,7 +3,7 @@ import "./style.css";
 import { loadCatalog, loadPart, type CatalogAuthor, type CatalogWork, type Unit } from "./api";
 import { findMatches, type TextMatch } from "./find-text";
 import { genreFor, hidePanel, mergeCtx, prepare, refreshParses, renderControls, renderUnits,
-  setProsodyWorkId, setMeterWorkKey, ensureScansionDOM, alignAllScansions,
+  setProsodyWorkId, setMeterWorkKey, setConcordWorkKey, ensureScansionDOM, alignAllScansions,
   type RenderCtx } from "./render";
 import { createProsodyToggle, loadProsody } from "./prosody";
 import { closeTranslation, openTranslation } from "./translation";
@@ -53,6 +53,7 @@ async function go(): Promise<void> {
   closeLexicon();
   setProsodyWorkId(null);
   setMeterWorkKey(null);
+  setConcordWorkKey(null);
   setUnitContext(null, null);
   document.querySelector(".star-panel")?.remove();
   // Preserve shared chrome before replacing a reader that contains it.
@@ -146,6 +147,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   let atEnd = false;
   let kind: "verse" | "prose" = "verse";
   setMeterWorkKey(`${tlg}--${work.id}`);
+  setConcordWorkKey(`${tlg}--${work.id}`);
   const ctx: RenderCtx = {
     morph: new Map(), gloss: new Map(), prior: new Map(),
     genre: genreFor(tlg), tlg,
