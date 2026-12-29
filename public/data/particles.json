@@ -1,0 +1,1019 @@
+[
+ {
+  "form": "μέν",
+  "lemma": "μέν",
+  "pos": "postpositive",
+  "functions": [
+   {
+    "label": "setting up a contrast",
+    "gloss": "marks the first member of a contrast or series, answered by δέ, ἀλλά or μέντοι",
+    "note": "postpositive: never the first word of its clause"
+   }
+  ],
+  "combos": [
+   "μέν…δέ",
+   "μέν…ἀλλά",
+   "μέντοι"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.18",
+    "form": "μὲν"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.22",
+    "form": "μὲν"
+   }
+  ]
+ },
+ {
+  "form": "δέ",
+  "lemma": "δέ",
+  "pos": "postpositive",
+  "functions": [
+   {
+    "label": "and, but",
+    "gloss": "connects clauses or sentences, often with a slight contrast",
+    "note": "postpositive; δέ after μέν marks the second member of a pair"
+   }
+  ],
+  "combos": [
+   "μέν…δέ",
+   "τε…δέ"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.4",
+    "form": "δὲ"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.10",
+    "form": "δὲ"
+   }
+  ]
+ },
+ {
+  "form": "γάρ",
+  "lemma": "γάρ",
+  "pos": "postpositive",
+  "functions": [
+   {
+    "label": "for, because",
+    "gloss": "introduces a reason or explanation for the preceding statement",
+    "note": "postpositive; often introduces a parenthetical explanation"
+   },
+   {
+    "label": "indeed, for instance",
+    "gloss": "in questions or wishes it adds emphasis or asks for confirmation",
+    "note": "use the context to distinguish causal from confirmatory"
+   }
+  ],
+  "combos": [
+   "καὶ γάρ",
+   "οὐ γάρ"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.9",
+    "form": "γὰρ"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.12",
+    "form": "γὰρ"
+   }
+  ]
+ },
+ {
+  "form": "δή",
+  "lemma": "δή",
+  "pos": "postpositive",
+  "functions": [
+   {
+    "label": "indeed, certainly",
+    "gloss": "adds emphasis or marks the statement as obvious or already established",
+    "note": "postpositive; often with pronouns, superlatives or imperatives"
+   },
+   {
+    "label": "now, then",
+    "gloss": "marks a transition or the next step in an argument",
+    "note": "common in dialogue"
+   }
+  ],
+  "combos": [
+   "δὴ οὖν",
+   "καὶ δή"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.6",
+    "form": "δὴ"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.40",
+    "form": "δή"
+   }
+  ]
+ },
+ {
+  "form": "ἄρα",
+  "lemma": "ἄρα",
+  "pos": "postpositive",
+  "functions": [
+   {
+    "label": "then, consequently",
+    "gloss": "marks a conclusion drawn from what precedes",
+    "note": "postpositive; elided form ἄρ' before vowels"
+   },
+   {
+    "label": "after all, as it turns out",
+    "gloss": "expresses surprise or recognition in questions or exclamations",
+    "note": "context decides between inference and surprise"
+   }
+  ],
+  "combos": [
+   "ἆρα",
+   "οὐκ ἄρα"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.8",
+    "form": "ἄρ"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.46",
+    "form": "ἄρ'"
+   }
+  ],
+  "match": [
+   "αρα",
+   "αρ",
+   "ρα"
+  ]
+ },
+ {
+  "form": "τοίνυν",
+  "lemma": "τοίνυν",
+  "pos": "postpositive",
+  "functions": [
+   {
+    "label": "therefore, then",
+    "gloss": "introduces a conclusion or a new point in an argument",
+    "note": "postpositive; common in prose and dialogue"
+   }
+  ],
+  "combos": [
+   "οὐ τοίνυν"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0059--symposium",
+    "ref": "steph.173",
+    "form": "τοίνυν"
+   },
+   {
+    "work": "tlg0059--symposium",
+    "ref": "steph.174.2",
+    "form": "τοίνυν"
+   }
+  ]
+ },
+ {
+  "form": "καίτοι",
+  "lemma": "καίτοι",
+  "pos": "conjunction",
+  "functions": [
+   {
+    "label": "and yet, although",
+    "gloss": "introduces a concessive objection or qualification",
+    "note": "often begins a clause or sentence"
+   }
+  ],
+  "combos": [],
+  "exampleRefs": [
+   {
+    "work": "tlg0011--antigone",
+    "ref": "502",
+    "form": "καίτοι"
+   },
+   {
+    "work": "tlg0011--antigone",
+    "ref": "836",
+    "form": "καίτοι"
+   }
+  ]
+ },
+ {
+  "form": "μέντοι",
+  "lemma": "μέντοι",
+  "pos": "postpositive",
+  "functions": [
+   {
+    "label": "however, yet",
+    "gloss": "marks a strong contrast or qualification",
+    "note": "postpositive; can also answer μέν"
+   },
+   {
+    "label": "surely, indeed",
+    "gloss": "adds emphatic assurance in dialogue",
+    "note": "context decides contrast vs emphasis"
+   }
+  ],
+  "combos": [
+   "μέν…μέντοι"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0011--antigone",
+    "ref": "233",
+    "form": "μέντοι"
+   },
+   {
+    "work": "tlg0011--antigone",
+    "ref": "495",
+    "form": "μέντοι"
+   }
+  ]
+ },
+ {
+  "form": "μήν",
+  "lemma": "μήν",
+  "pos": "postpositive",
+  "functions": [
+   {
+    "label": "surely, truly",
+    "gloss": "gives emphatic certainty to an assertion or oath",
+    "note": "postpositive; often follows pronouns or particles"
+   },
+   {
+    "label": "but",
+    "gloss": "in combination with μέν it marks a strong contrast",
+    "note": "usually μέν…μήν"
+   }
+  ],
+  "combos": [
+   "μέν…μήν",
+   "ναί μήν",
+   "ἦ μήν"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.302",
+    "form": "μὴν"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "2.291",
+    "form": "μὴν"
+   }
+  ]
+ },
+ {
+  "form": "τε",
+  "lemma": "τε",
+  "pos": "enclitic",
+  "functions": [
+   {
+    "label": "and",
+    "gloss": "enclitic conjunction joining words or clauses",
+    "note": "τε…καί and τε…τε pair two members; a single τε at line end can be epic or generalizing"
+   },
+   {
+    "label": "generalizing",
+    "gloss": "in Homer and poetry a lone τε can mean 'such as is' or add a general truth",
+    "note": "do not always translate it as 'and'"
+   }
+  ],
+  "combos": [
+   "τε…καί",
+   "τε…τε"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.5",
+    "form": "τε"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.7",
+    "form": "τε"
+   }
+  ]
+ },
+ {
+  "form": "καί",
+  "lemma": "καί",
+  "pos": "conjunction",
+  "functions": [
+   {
+    "label": "and, also",
+    "gloss": "coordinates words or clauses, or adds a further item",
+    "note": "the most common connective in Greek"
+   },
+   {
+    "label": "even, actually",
+    "gloss": "before a word it can be emphatic: 'even X', 'actually'",
+    "note": "word order and context show the emphatic use"
+   }
+  ],
+  "combos": [
+   "καὶ γάρ",
+   "καὶ δή",
+   "τε…καί"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.7",
+    "form": "καὶ"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.9",
+    "form": "καὶ"
+   }
+  ]
+ },
+ {
+  "form": "γε",
+  "lemma": "γε",
+  "pos": "enclitic",
+  "functions": [
+   {
+    "label": "at least, indeed",
+    "gloss": "attaches to a word to limit or emphasize it",
+    "note": "enclitic: leans on the preceding word; often with pronouns or superlatives"
+   }
+  ],
+  "combos": [
+   "ὅς γε",
+   "ἔγωγε"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.60",
+    "form": "γε"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.81",
+    "form": "γε"
+   }
+  ]
+ },
+ {
+  "form": "περ",
+  "lemma": "περ",
+  "pos": "enclitic",
+  "functions": [
+   {
+    "label": "very, exactly, although",
+    "gloss": "emphasizes the word it follows; with participles or relative words it can mean 'even though'",
+    "note": "frequent in Homer and poetry"
+   }
+  ],
+  "combos": [
+   "ὅς περ",
+   "ὥσπερ"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.81",
+    "form": "περ"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.131",
+    "form": "περ"
+   }
+  ]
+ },
+ {
+  "form": "τοι",
+  "lemma": "τοι",
+  "pos": "enclitic",
+  "functions": [
+   {
+    "label": "you know, surely",
+    "gloss": "adds a confident appeal or assurance, often in gnomic statements",
+    "note": "enclitic; distinct from the dative pronoun τοι 'to you'"
+   }
+  ],
+  "combos": [
+   "καί τοι",
+   "ἦ τοι"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.28",
+    "form": "τοι"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.39",
+    "form": "τοι"
+   }
+  ]
+ },
+ {
+  "form": "κε",
+  "lemma": "κέ",
+  "pos": "enclitic",
+  "functions": [
+   {
+    "label": "would, might",
+    "gloss": "Homeric modal particle used with potential or unreal conditions",
+    "note": "enclitic variant κεν before vowels; corresponds to Attic ἄν"
+   }
+  ],
+  "combos": [
+   "καί κε"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.32",
+    "form": "κε"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.128",
+    "form": "κέ"
+   }
+  ]
+ },
+ {
+  "form": "κεν",
+  "lemma": "κέ",
+  "pos": "enclitic",
+  "functions": [
+   {
+    "label": "would, might",
+    "gloss": "Homeric modal particle (variant of κε) used with potential or unreal conditions",
+    "note": "enclitic; common before vowels and consonants alike in Homer"
+   }
+  ],
+  "combos": [
+   "καί κεν"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.60",
+    "form": "κεν"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.66",
+    "form": "κέν"
+   }
+  ]
+ },
+ {
+  "form": "ἄν",
+  "lemma": "ἄν",
+  "pos": "postpositive",
+  "functions": [
+   {
+    "label": "would, could, might",
+    "gloss": "marks potential, unreal or general conditions depending on the verb mood",
+    "note": "postpositive: it follows the word it modifies; never translate mechanically"
+   }
+  ],
+  "combos": [
+   "ἐάν",
+   "ὅταν"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.143",
+    "form": "ἂν"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.205",
+    "form": "ἄν"
+   }
+  ]
+ },
+ {
+  "form": "νυ",
+  "lemma": "νυ",
+  "pos": "enclitic",
+  "functions": [
+   {
+    "label": "now, surely",
+    "gloss": "Homeric enclitic particle adding urgency or emphasis",
+    "note": "often follows pronouns or imperatives"
+   }
+  ],
+  "combos": [
+   "νύν"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.28",
+    "form": "νύ"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.382",
+    "form": "νυ"
+   }
+  ]
+ },
+ {
+  "form": "οὐ",
+  "lemma": "οὐ",
+  "pos": "proclitic",
+  "functions": [
+   {
+    "label": "not",
+    "gloss": "negates statements of fact; οὐκ before a smooth vowel, οὐχ before a rough vowel",
+    "note": "proclitic; in questions it expects a positive answer"
+   }
+  ],
+  "combos": [
+   "οὐκ",
+   "οὐχ",
+   "οὐχί"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.6",
+    "form": "οὗ"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.24",
+    "form": "οὐκ"
+   }
+  ],
+  "match": [
+   "οὐ",
+   "οὐκ",
+   "οὐχ",
+   "οὐχί"
+  ]
+ },
+ {
+  "form": "μή",
+  "lemma": "μή",
+  "pos": "proclitic",
+  "functions": [
+   {
+    "label": "not, lest",
+    "gloss": "negates wishes, commands, purpose clauses and conditions; also used in cautious assertions",
+    "note": "distinguish from οὐ, which negates statements of fact"
+   }
+  ],
+  "combos": [
+   "μήν",
+   "μὴ οὐ"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.26",
+    "form": "μή"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.28",
+    "form": "μή"
+   }
+  ]
+ },
+ {
+  "form": "ὦ",
+  "lemma": "ὦ",
+  "pos": "interjection",
+  "functions": [
+   {
+    "label": "O, oh",
+    "gloss": "marks direct address or an exclamation",
+    "note": "often precedes a vocative noun"
+   }
+  ],
+  "combos": [],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.74",
+    "form": "ὦ"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.86",
+    "form": "ᾧ"
+   }
+  ]
+ },
+ {
+  "form": "ἰδού",
+  "lemma": "ἰδού",
+  "pos": "interjection",
+  "functions": [
+   {
+    "label": "look! behold!",
+    "gloss": "calls attention to something present or just said",
+    "note": "often followed by a clause or gesture"
+   }
+  ],
+  "combos": [],
+  "exampleRefs": [
+   {
+    "work": "tlg0085--agamemnon",
+    "ref": "5.1125",
+    "form": "ἰδοὺ"
+   },
+   {
+    "work": "tlg0085--agamemnon",
+    "ref": "1269",
+    "form": "ἰδοὺ"
+   }
+  ]
+ },
+ {
+  "form": "ἄγε",
+  "lemma": "ἄγε",
+  "pos": "interjection",
+  "functions": [
+   {
+    "label": "come!, go on!",
+    "gloss": "urges someone to act or speaks to a group",
+    "note": "often with a following imperative or subjunctive"
+   }
+  ],
+  "combos": [
+   "ἄγετε"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.62",
+    "form": "ἄγε"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.141",
+    "form": "ἄγε"
+   }
+  ]
+ },
+ {
+  "form": "εἶτα",
+  "lemma": "εἶτα",
+  "pos": "adverb",
+  "functions": [
+   {
+    "label": "then, next",
+    "gloss": "marks what follows in time or argument",
+    "note": "also expresses indignant surprise: 'and then…!'"
+   }
+  ],
+  "combos": [
+   "ἔπειτα"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0006--medea",
+    "ref": "549",
+    "form": "εἶτα"
+   },
+   {
+    "work": "tlg0059--symposium",
+    "ref": "steph.200",
+    "form": "εἶτα"
+   }
+  ]
+ },
+ {
+  "form": "ἔπειτα",
+  "lemma": "ἔπειτα",
+  "pos": "adverb",
+  "functions": [
+   {
+    "label": "then, afterwards",
+    "gloss": "marks a later step or consequence",
+    "note": "frequent in epic narrative"
+   }
+  ],
+  "combos": [
+   "εἶτα"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.121",
+    "form": "ἔπειτα"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.172",
+    "form": "ἔπειτα"
+   }
+  ]
+ },
+ {
+  "form": "οὖν",
+  "lemma": "οὖν",
+  "pos": "postpositive",
+  "functions": [
+   {
+    "label": "therefore, so, then",
+    "gloss": "draws an inference or resumes the thread of a narrative or argument",
+    "note": "postpositive; often pairs with μέν or δέ"
+   }
+  ],
+  "combos": [
+   "μὲν οὖν",
+   "δὴ οὖν"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.57",
+    "form": "οὖν"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "2.321",
+    "form": "οὖν"
+   }
+  ]
+ },
+ {
+  "form": "ἀτάρ",
+  "lemma": "ἀτάρ",
+  "pos": "postpositive",
+  "functions": [
+   {
+    "label": "but, yet",
+    "gloss": "introduces a contrasting or new point",
+    "note": "postpositive in Homer and poetic dialogue"
+   }
+  ],
+  "combos": [
+   "αὐτάρ"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.166",
+    "form": "ἀτὰρ"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.506",
+    "form": "ἀτάρ"
+   }
+  ]
+ },
+ {
+  "form": "αὐτάρ",
+  "lemma": "αὐτάρ",
+  "pos": "postpositive",
+  "functions": [
+   {
+    "label": "but, meanwhile",
+    "gloss": "Homeric particle moving the narrative to a new subject or contrast",
+    "note": "often begins a line or clause"
+   }
+  ],
+  "combos": [
+   "ἀτάρ"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.51",
+    "form": "αὐτὰρ"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.118",
+    "form": "αὐτὰρ"
+   }
+  ]
+ },
+ {
+  "form": "ἤτοι",
+  "lemma": "ἤτοι",
+  "pos": "postpositive",
+  "functions": [
+   {
+    "label": "truly, either",
+    "gloss": "emphasizes a statement or introduces the first of two alternatives",
+    "note": "epic and poetic"
+   }
+  ],
+  "combos": [
+   "ἤτοι…ἤ"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.68",
+    "form": "ἤτοι"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.101",
+    "form": "ἤτοι"
+   }
+  ]
+ },
+ {
+  "form": "καίπερ",
+  "lemma": "καίπερ",
+  "pos": "conjunction",
+  "functions": [
+   {
+    "label": "although",
+    "gloss": "introduces a concessive participle: 'although being…'",
+    "note": "takes a participle rather than a finite verb"
+   }
+  ],
+  "combos": [],
+  "exampleRefs": [
+   {
+    "work": "tlg0011--antigone",
+    "ref": "394",
+    "form": "καίπερ"
+   }
+  ]
+ },
+ {
+  "form": "που",
+  "lemma": "που",
+  "pos": "enclitic",
+  "functions": [
+   {
+    "label": "perhaps, somehow",
+    "gloss": "marks a guess or vague approximation",
+    "note": "enclitic; distinguish from the adverb ποῦ 'where?'"
+   }
+  ],
+  "combos": [],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.124",
+    "form": "που"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.178",
+    "form": "που"
+   }
+  ]
+ },
+ {
+  "form": "πως",
+  "lemma": "πως",
+  "pos": "enclitic",
+  "functions": [
+   {
+    "label": "somehow, in a way",
+    "gloss": "softens or generalizes a statement",
+    "note": "enclitic; often with negatives or numbers"
+   }
+  ],
+  "combos": [],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.66",
+    "form": "πως"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.123",
+    "form": "πῶς"
+   }
+  ]
+ },
+ {
+  "form": "δῆτα",
+  "lemma": "δῆτα",
+  "pos": "postpositive",
+  "functions": [
+   {
+    "label": "indeed, certainly",
+    "gloss": "strengthens δή in questions, commands or indignant replies",
+    "note": "postpositive"
+   }
+  ],
+  "combos": [
+   "τί δῆτα"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0011--antigone",
+    "ref": "499",
+    "form": "δῆτα"
+   },
+   {
+    "work": "tlg0011--antigone",
+    "ref": "1099",
+    "form": "δῆτα"
+   }
+  ]
+ },
+ {
+  "form": "μῶν",
+  "lemma": "μῶν",
+  "pos": "interjection",
+  "functions": [
+   {
+    "label": "surely not?",
+    "gloss": "introduces a question expecting the answer 'no'",
+    "note": "contracted from μὴ οὖν"
+   }
+  ],
+  "combos": [],
+  "exampleRefs": [
+   {
+    "work": "tlg0006--medea",
+    "ref": "567",
+    "form": "μῶν"
+   },
+   {
+    "work": "tlg0006--medea",
+    "ref": "606",
+    "form": "μῶν"
+   }
+  ]
+ },
+ {
+  "form": "τοιγάρ",
+  "lemma": "τοιγάρ",
+  "pos": "conjunction",
+  "functions": [
+   {
+    "label": "therefore, accordingly",
+    "gloss": "marks a confident conclusion",
+    "note": "often gives the speaker's own inference"
+   }
+  ],
+  "combos": [],
+  "exampleRefs": [
+   {
+    "work": "tlg0011--antigone",
+    "ref": "931",
+    "form": "τοιγὰρ"
+   },
+   {
+    "work": "tlg0011--antigone",
+    "ref": "994",
+    "form": "τοιγὰρ"
+   }
+  ]
+ },
+ {
+  "form": "ἀλλά",
+  "lemma": "ἀλλά",
+  "pos": "conjunction",
+  "functions": [
+   {
+    "label": "but",
+    "gloss": "marks a strong contrast or break in the argument",
+    "note": "ἀλλ' before a vowel; often with imperatives or appeals"
+   }
+  ],
+  "combos": [
+   "ἀλλ'",
+   "ἀλλὰ"
+  ],
+  "exampleRefs": [
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.25",
+    "form": "ἀλλὰ"
+   },
+   {
+    "work": "tlg0012--iliad",
+    "ref": "1.82",
+    "form": "ἀλλά"
+   }
+  ]
+ }
+]

@@ -7,6 +7,7 @@ import {
   MORPH_CLASS_LABEL,
 } from "./parse-merge";
 import { lemmaKey, rankParses, scoreParse, type PriorMap } from "./parse-rank";
+import { particleFor, particleRefHref, type Particle } from "./particles";
 export { diffTokens, lemmaCount, mergeFeatures };
 export type { Gloss };
 import { applyClasses, attachChip, isKnown, markKnown, toolbarControls, unmarkKnown } from "./vocab";
@@ -426,6 +427,27 @@ function candidateRow(group: Parse[], ctx: RenderCtx, showClass = false): El[] {
   return [row];
 }
 
+/** Inline particle chips for one unit (T5): one chip per distinct particle
+ *  surface in the line; clicking opens its functions/combos/examples. */
+function particleRow(words: string[]): El | null {
+  const seen = new Set<string>();
+  const row = el("div", "particle-row");
+  for (const w of words) {
+    const p = particleFor(w);
+    if (!p || seen.has(p.form)) continue;
+    seen.add(p.form);
+    const chip = el("button", "particle-chip", w) as HTMLButtonElement;
+    chip.type = "button";
+    chip.title = `Particle: ${p.form} — ${p.functions[0]?.gloss ?? p.pos}`;
+    chip.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      openParticlePanel(p);
+    });
+    row.appendChild(chip);
+  }
+  return row.childElementCount ? row : null;
+}
+
 function parseCard(group: Parse[], ctx: RenderCtx, col: El): void {
   const p = group[0];
   const card = el("div", "pcard");
@@ -658,6 +680,8 @@ export function renderUnits(
     });
 
     row.appendChild(greek);
+    const pchips = particleRow(unit.words);
+    if (pchips) row.appendChild(pchips);
 
     // prosody: syllable-aligned scansion under each verse Greek line (toggle
     // via toolbar). Precise rows pin every symbol to its syllable's measured
@@ -1467,6 +1491,47 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") hidePanel();
 });
 
+function particleBody(body: El, p: Particle): void {
+  const pos = el("p", "word-form", `${p.form} · ${p.pos}${p.lemma !== p.form ? ` · lemma ${p.lemma}` : ""}`);
+  body.appendChild(pos);
+  for (const fn of p.functions) {
+    const entry = el("div", "entry");
+    entry.appendChild(el("span", "lemma", fn.label));
+    entry.appendChild(el("div", "dict-gloss", fn.gloss));
+    if (fn.note) entry.appendChild(el("div", "dict-gloss dict-gloss-more", fn.note));
+    body.appendChild(entry);
+  }
+  if (p.combos.length) {
+    body.appendChild(el("h3", undefined, "Combinations"));
+    body.appendChild(el("p", "word-form", p.combos.join(" · ")));
+  }
+  if (p.exampleRefs.length) {
+    body.appendChild(el("h3", undefined, "In the corpus"));
+    for (const ex of p.exampleRefs.slice(0, 4)) {
+      const b = el("button", "particle-example",
+        `${ex.form ?? p.form} — ${ex.work.replace("--", " ")} ${ex.ref}`) as HTMLButtonElement;
+      b.type = "button";
+      b.addEventListener("click", () => {
+        location.hash = particleRefHref(ex.work, ex.ref);
+        hidePanel();
+      });
+      body.appendChild(b);
+    }
+  }
+}
+
+function openParticlePanel(p: Particle): void {
+  const panelEl = ensurePanel();
+  const body = panelEl.querySelector(".panel-body") as El;
+  body.replaceChildren();
+  document.querySelectorAll(".w.active").forEach((n) => n.classList.remove("active"));
+  body.appendChild(el("h2", undefined, p.form)).lang = "grc";
+  particleBody(body, p);
+  panelEl.classList.remove("hidden");
+  document.body.classList.add("panel-open");
+  panelEl.querySelector<HTMLButtonElement>(".close-btn")?.focus();
+}
+
 function openPanel(span: El, word: string, ctx: RenderCtx): void {
   const p = ensurePanel();
   const body = p.querySelector(".panel-body") as El;
@@ -1508,6 +1573,12 @@ function openPanel(span: El, word: string, ctx: RenderCtx): void {
   paintV();
   vrow.appendChild(vbtn);
   body.appendChild(vrow);
+
+  const particle = particleFor(word);
+  if (particle) {
+    body.appendChild(el("h3", undefined, "Particle"));
+    particleBody(body, particle);
+  }
 
   if (parses.length === 0) {
     body.appendChild(el("p", "word-form", "No analyses available for this form."));

@@ -1763,3 +1763,34 @@ body.vocab-highlight .greek-line .w.vk {
   padding: 1px 5px;
   background: var(--surface);
 }
+
+/* ---- T5 particles ---- */
+.particle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 2px;
+}
+.particle-chip {
+  font-family: var(--font-greek, inherit);
+  font-size: 0.9rem;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 1px 10px;
+  cursor: pointer;
+}
+.particle-chip:hover { background: var(--surface-2, var(--surface)); text-decoration: underline; }
+.particle-example {
+  display: block;
+  margin: 4px 0;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+  text-align: left;
+}
+.particle-example:hover { border-color: var(--accent); }

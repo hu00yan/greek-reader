@@ -7,6 +7,7 @@ import { genreFor, hidePanel, mergeCtx, prepare, refreshParses, renderControls, 
   type RenderCtx } from "./render";
 import { createProsodyToggle, loadProsody } from "./prosody";
 import { closeTranslation, openTranslation } from "./translation";
+import { loadParticles } from "./particles";
 import { initDrawerWidth } from "./drawer-resize";
 import { closeLexicon, lexiconButton } from "./lexicon";
 import { initPaste } from "./paste";
@@ -652,6 +653,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     document.removeEventListener("tr-closed", onTrClosed);
     translationVersion++;
   };
+  await loadParticles().catch(() => {});
   await loadNextPage();
   if (!current()) return;
   paintPager();
