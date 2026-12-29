@@ -34,10 +34,35 @@ async function loadWorkTrans(workKey: string): Promise<Map<string, string> | nul
   return map;
 }
 
-/** English translation line for a ref in the current work, if available. */
+function refNums(ref: string): number[] | null {
+  if (!/^\d+(?:\.\d+)*$/.test(ref)) return null;
+  return ref.split(".").map(Number);
+}
+
+/** English translation line for a ref in the current work, if available.
+ *  Falls back to the nearest preceding paragraph anchor (translations are
+ *  often chunked every 5 lines) within the same book/section. */
 export async function translationSnippet(workKey: string, ref: string): Promise<string | null> {
   const map = await loadWorkTrans(workKey);
-  return map?.get(ref) ?? null;
+  if (!map) return null;
+  const exact = map.get(ref);
+  if (exact) return exact;
+  const cur = refNums(ref);
+  if (!cur) return null;
+  let bestKey = "";
+  let bestNums: number[] | null = null;
+  for (const k of map.keys()) {
+    const nums = refNums(k);
+    if (!nums || nums.length !== cur.length) continue;
+    if (nums.slice(0, -1).join(".") !== cur.slice(0, -1).join(".")) continue;
+    const gap = cur[cur.length - 1] - nums[nums.length - 1];
+    if (gap < 0 || gap > 10) continue;
+    if (!bestNums || nums[nums.length - 1] > bestNums[bestNums.length - 1]) {
+      bestNums = nums;
+      bestKey = k;
+    }
+  }
+  return bestKey ? map.get(bestKey) ?? null : null;
 }
 
 /** Single-click BYOK summary of how a lemma is used in this work. */

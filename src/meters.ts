@@ -33,9 +33,13 @@ export async function loadMeters(): Promise<void> {
   }
 }
 
-/** Numeric ref for line-based verse (e.g. "24"); null for prose/book.line refs. */
+/** Numeric line number for verse refs: plain ("24") or a single book/chunk
+ *  prefix ("1.100" in the Antigone edition's parodos chunks). Multi-level
+ *  prose refs stay null (no meter sections apply to prose). */
 function refNumber(ref: string): number | null {
-  return /^\d+$/.test(ref) ? Number(ref) : null;
+  if (/^\d+$/.test(ref)) return Number(ref);
+  const m = /^\d+\.(\d+)$/.exec(ref);
+  return m ? Number(m[1]) : null;
 }
 
 /** Meter label for a unit ref, or null when no confident data exists. */

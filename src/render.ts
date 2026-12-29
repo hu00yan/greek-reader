@@ -866,7 +866,18 @@ export function ensureScansionDOM(): void {
     const ref = row.dataset.ref ?? "";
     const unitRef = row.dataset.unitRef || ref;
     const meter = currentMeterKey ? meterFor(currentMeterKey, unitRef) : null;
-    if (meter && isLyricMeter(meter)) return;
+    const addMeterNote = (): void => {
+      if (!meter || row.querySelector(".meter-note")) return;
+      const note = el("div", "scansion-note meter-note", meterNote(meter));
+      if (isLyricMeter(meter)) note.dataset.meter = "lyric";
+      if (greek.nextSibling) greek.parentNode?.insertBefore(note, greek.nextSibling);
+      else greek.parentNode?.appendChild(note);
+      touched = true;
+    };
+    if (meter && isLyricMeter(meter)) {
+      addMeterNote();
+      return;
+    }
     const raw = getProsodyRaw(currentProsodyWorkId!, unitRef, idx);
     if (!raw) return;
     const words = Array.from(greek.querySelectorAll<HTMLElement>(":scope > .w"))
@@ -876,6 +887,7 @@ export function ensureScansionDOM(): void {
     if (!scan) return;
     if (greek.nextSibling) greek.parentNode?.insertBefore(scan, greek.nextSibling);
     else greek.parentNode?.appendChild(scan);
+    addMeterNote();
     touched = true;
   });
   if (touched) repackAll();
