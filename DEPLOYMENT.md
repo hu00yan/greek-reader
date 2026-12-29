@@ -108,6 +108,18 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-29 23:02 CST: Pushed commit `5679514` (T2: numbered LSJ senses,
+  accent-aware homograph glosses, citation scrub) to `main`; Cloudflare Pages
+  Git-integration check `success`, production deployed. Local checks: `npx
+  tsc --noEmit`, `node tests/unit/parse-rank.test.ts`,
+  `node tests/unit/find-text.test.ts`, `python3 pipeline/test_lsj_gloss.py`,
+  `python3 pipeline/test_glosses.py` (100,309 keys / 99,903 lemmas / 423
+  accent-collision groups, 0 debris), `python3 pipeline/test_priors.py`,
+  `npm run build`. Live probes on `https://interlinear-greek.pages.dev`:
+  Iliad 1.24 θυμῷ shows lemma θυμός with gloss "soul, spirit…" (not θύμος's
+  "warty excrescence"), side panel lists numbered senses I / I.2 / I.3 / II
+  plus "Open in Logeion"; lexicon `θέα` returns both θεά (goddess) and θέα
+  (sight) as separate cards.
 - 2026-12-29 21:28 CST: Pushed commit `549285a` (reader features: find in
   text, expandable lexicon cards, known-words panel) to `main`; Cloudflare
   Pages Git-integration check `success`, production deployed. Local checks:
