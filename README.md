@@ -31,7 +31,18 @@ under every single word — entirely from static JSON, with no backend.
   (elision-aware tokenizer; reports how many tokens Morpheus could not
   parse).
 - **Reader controls** — show/hide glosses, A− / A+ text sizing, "Load more"
-  pagination over ≤1 MB part files.
+  pagination over ≤1 MB part files, and **Find in text** — searches every
+  unit of the current work (accent-insensitive, Greek or Beta Code, single
+  words or phrases within a line/chunk), steps through matches with
+  Enter/Prev/Next, pages forward to far hits and highlights them in place.
+- **Lexicon drawer** — one search box accepting Greek or Beta Code forms and
+  LSJ headword prefixes; every result expands on click to show its merged
+  morphological analyses and all LSJ senses. While reading Homer, the
+  Autenrieth and Cunliffe Homeric dictionaries join the LSJ as sources.
+- **Known words** — "Mark known ✓" in the word panel, "Mark page known" in
+  bulk, and a **Known list** panel to review or remove saved words (with
+  lazy glosses and click-through to the lexicon). Vocab stays in
+  localStorage, exportable/importable from About.
 - **Ancient Greek TTS** — offline, on-device speech via espeak-ng WASM with the
   `grc` (Ancient Greek, reconstructed pronunciation) voice — robotic but
   faithful, never modern Greek. Per-line 🔊 buttons next to every ref plus a

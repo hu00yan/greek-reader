@@ -1,6 +1,7 @@
 // Hash routes own their asynchronous work. Only the current route may paint.
 import "./style.css";
 import { loadCatalog, loadPart, type CatalogAuthor, type CatalogWork, type Unit } from "./api";
+import { findMatches, type TextMatch } from "./find-text";
 import { genreFor, hidePanel, mergeCtx, prepare, refreshParses, renderControls, renderUnits,
   setProsodyWorkId, ensureScansionDOM, alignAllScansions,
   type RenderCtx } from "./render";
@@ -182,6 +183,154 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   };
   if (work.translation?.files.length) controls.root.appendChild(trBtn);
 
+  /* ---------------- find in this work ---------------- */
+  // Searches every fetched unit accent-insensitively (find-text.ts) and jumps
+  // to a hit: pages forward until the unit is rendered, centers it, and
+  // highlights the matched words in place. "Enter" steps through hits.
+  const findWrap = node("span", "find-wrap");
+  const findInput = node("input", "find-input") as HTMLInputElement;
+  findInput.type = "search";
+  findInput.placeholder = "Find in text…";
+  findInput.setAttribute("aria-label", "Find in this work");
+  findInput.autocomplete = "off";
+  findInput.spellcheck = false;
+  const findNext = node("button", "find-next", "Find") as HTMLButtonElement;
+  findNext.type = "button";
+  findNext.title = "Find in this work (Enter)";
+  const findInfo = node("span", "find-info");
+  findInfo.setAttribute("aria-live", "polite");
+  findWrap.append(findInput, findNext, findInfo);
+  controls.root.appendChild(findWrap);
+
+  let matches: TextMatch[] = [];
+  let matchAt = 0;
+  let findSeq = 0;
+  const clearFindMarks = (): void => {
+    for (const el of Array.from(body.querySelectorAll<HTMLElement>(".find-hit"))) {
+      el.classList.remove("find-hit", "find-hit-current");
+    }
+  };
+  const markWord = (unitIdx: number, wordIdx: number, current: boolean): HTMLElement | null => {
+    const row = body.querySelector<HTMLElement>(`[data-idx="${unitIdx}"]`);
+    if (!row) return null;
+    // Every word span in the line, in unit.words order (speaker labels come
+    // first and keep class "w", so the index lines up exactly with the match).
+    const words = Array.from(row.querySelectorAll<HTMLElement>(".greek-line > .w"));
+    const span = words[wordIdx] ?? null;
+    if (!span) return null;
+    span.classList.add("find-hit");
+    if (current) span.classList.add("find-hit-current");
+    return span;
+  };
+  const landMatch = (m: TextMatch, current: boolean): HTMLElement | null => {
+    let first: HTMLElement | null = null;
+    for (let i = 0; i < m.len; i++) {
+      const span = markWord(m.unit, m.word + i, current);
+      if (!first) first = span;
+    }
+    return first;
+  };
+  const paintFindInfo = (): void => {
+    if (!findInput.value.trim()) { findInfo.textContent = ""; return; }
+    if (!matches.length) { findInfo.textContent = "No matches"; return; }
+    findInfo.textContent = `${matchAt + 1} / ${matches.length}`;
+  };
+  const jumpToMatch = async (idx: number): Promise<void> => {
+    if (!matches.length || busy || !current()) return;
+    matchAt = ((idx % matches.length) + matches.length) % matches.length;
+    const m = matches[matchAt];
+    const row = body.querySelector<HTMLElement>(`[data-idx="${m.unit}"]`);
+    clearFindMarks();
+    if (!row) {
+      // unit is beyond the rendered pages: page forward to it, then land.
+      const targetPage = Math.floor(m.unit / PAGE_SIZE) + 1;
+      // direct page jump for far hits; the loop in turnPage paints progress.
+      if (targetPage > pageRows.length) {
+        await turnPage(targetPage - pageRows.length);
+      }
+      if (!current()) return;
+    }
+    let span = landMatch(m, true);
+    if (!span) {
+      // unit exists in memory but its row may not be painted yet (e.g. after
+      // a page jump that was capped): step one page at a time until visible.
+      let guard = 0;
+      while (!span && !atEnd && guard < 40 && current()) {
+        busy = true; paintPager();
+        await loadNextPage();
+        busy = false; paintPager();
+        span = landMatch(m, true);
+        guard += 1;
+      }
+    }
+    if (!span || !current()) return;
+    span.scrollIntoView({ block: "center" });
+    span.classList.add("ref-flash");
+    window.setTimeout(() => span.classList.remove("ref-flash"), 2400);
+    savePosition(units[m.unit]?.domRef);
+    paintFindInfo();
+  };
+  const runFind = async (next = false): Promise<void> => {
+    const q = findInput.value.trim();
+    if (!q) {
+      matches = [];
+      findInfo.textContent = "";
+      clearFindMarks();
+      return;
+    }
+    if (next && matches.length) {
+      // the query has not changed: just step to the following hit
+      await jumpToMatch(matchAt + 1);
+      return;
+    }
+    const seq = ++findSeq;
+    matches = [];
+    matchAt = 0;
+    findInfo.textContent = "Searching…";
+    clearFindMarks();
+    await scanChapters(); // ensure the whole work is fetched (single-part: done)
+    if (seq !== findSeq || !current()) return;
+    matches = findMatches(units, q);
+    if (!matches.length) {
+      paintFindInfo();
+      return;
+    }
+    await jumpToMatch(0);
+  };
+  const submitFind = (): void => {
+    const q = findInput.value.trim();
+    // Enter/Find searches when the query changed, otherwise steps to the next hit
+    const changed = findInput.dataset.lastQuery !== q;
+    findInput.dataset.lastQuery = q;
+    if (changed) {
+      matches = [];
+      matchAt = 0;
+    }
+    void runFind(!changed);
+  };
+  findNext.onclick = submitFind;
+  findInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submitFind();
+    } else if (e.key === "Escape") {
+      findInput.value = "";
+      findInput.dataset.lastQuery = "";
+      matches = [];
+      findInfo.textContent = "";
+      clearFindMarks();
+    }
+  });
+  findInput.addEventListener("input", () => {
+    if (!findInput.value.trim()) {
+      findSeq++;
+      matches = [];
+      findInfo.textContent = "";
+      findInput.dataset.lastQuery = "";
+      clearFindMarks();
+    }
+  });
+
   /* ---------------- chapter navigation ---------------- */
   // Chapter key: ref up to the first dot, keeping letter prefixes
   // ("steph.1.1" → "steph.1", "1.2.3" → "1", "260.2" → "260").
@@ -287,15 +436,19 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   };
   // Fetch remaining parts quietly so the menu covers the whole work.
   // Single-part works (733/755) already hold everything after page 1.
-  let scanning = false;
-  const scanChapters = async () => {
-    if (scanning) return;
-    scanning = true;
-    try {
-      while (partIndex < work.files.length && current()) await fetchPart();
-      if (current()) rebuildChapters();
-    } catch { /* menu stays partial; paging still extends it */ }
-    finally { scanning = false; }
+  // One shared promise: the chapter scan and the in-text find both wait on it,
+  // so part files are fetched once and never twice in parallel.
+  let scanPromise: Promise<void> | null = null;
+  const scanChapters = (): Promise<void> => {
+    if (!scanPromise) {
+      scanPromise = (async () => {
+        try {
+          while (partIndex < work.files.length && current()) await fetchPart();
+          if (current()) rebuildChapters();
+        } catch { /* menu stays partial; paging still extends it */ }
+      })();
+    }
+    return scanPromise;
   };
   const chapterDivider = (label: string): HTMLElement => {
     const d = node("div", "chapter-div");

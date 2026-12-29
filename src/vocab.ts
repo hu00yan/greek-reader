@@ -1,8 +1,10 @@
 // Vocabulary book: pure-localStorage known-words tracking (schema v1).
 // Keyed by accent-stripped surface form (stripAccents output), with the
 // best current lemma stored as info. Rendering hooks live in render.ts;
-// this module owns storage, stats, bulk-confirm modal, and the toolbar
-// controls. All DOM via textContent — never innerHTML.
+// this module owns storage, stats, bulk-confirm modal, the known-words
+// review panel, and the toolbar controls. All DOM via textContent — never innerHTML.
+import { loadGloss, stripAccents, type Gloss } from "./api";
+import { openLexicon } from "./lexicon";
 
 type El = HTMLElement;
 const el = (tag: string, cls?: string, text?: string): El => {
@@ -227,7 +229,94 @@ export function toolbarControls(): El {
   });
   group.appendChild(markAll);
 
+  const listBtn = el("button", undefined, "Known list") as HTMLButtonElement;
+  listBtn.type = "button";
+  listBtn.title = "Review your known words";
+  listBtn.addEventListener("click", openVocabPanel);
+  group.appendChild(listBtn);
+
   return group;
+}
+
+/** Review / manage panel for the known-words list (toolbar "Known list"). */
+export function openVocabPanel(): void {
+  document.querySelector(".vocab-panel")?.remove();
+  const panel = el("div", "star-panel vocab-panel");
+  const head = el("div", "star-panel-head");
+  const title = el("strong");
+  head.appendChild(title);
+  const close = el("button", "close-btn", "×") as HTMLButtonElement;
+  close.type = "button";
+  close.setAttribute("aria-label", "Close known words");
+  close.addEventListener("click", () => panel.remove());
+  head.appendChild(close);
+  panel.appendChild(head);
+  const note = el("p", "star-panel-empty");
+  const listEl = el("ul", "star-list vocab-list");
+  panel.appendChild(note);
+  panel.appendChild(listEl);
+
+  const shown: Array<[string, VocabEntry]> = [];
+  const renderAll = (): void => {
+    const all = Object.entries(load().known)
+      .sort((a, b) => (b[1]?.ts ?? 0) - (a[1]?.ts ?? 0));
+    title.textContent = `Known words (${all.length})`;
+    listEl.replaceChildren();
+    shown.length = 0;
+    if (!all.length) {
+      note.hidden = false;
+      note.textContent = "No known words yet — click a word and “Mark known ✓”, or use “Mark page known”.";
+      return;
+    }
+    note.hidden = true;
+    for (const [key, entry] of all.slice(0, 300)) {
+      shown.push([key, entry]);
+      const li = el("li");
+      const row = el("div", "vocab-row");
+      const label = entry.lemma || key;
+      const word = el("button", "vocab-word", label) as HTMLButtonElement;
+      word.type = "button";
+      word.title = "Look up in the lexicon";
+      word.addEventListener("click", () => {
+        panel.remove();
+        openLexicon(label);
+      });
+      row.appendChild(word);
+      const rm = el("button", "star-rm", "✕") as HTMLButtonElement;
+      rm.type = "button";
+      rm.title = "Remove from known words";
+      rm.setAttribute("aria-label", `Remove ${label}`);
+      rm.addEventListener("click", () => {
+        unmarkKnown(key);
+        applyClasses();
+        renderAll();
+      });
+      row.appendChild(rm);
+      li.appendChild(row);
+      li.appendChild(el("div", "vocab-gloss"));
+      listEl.appendChild(li);
+    }
+    if (all.length > shown.length) {
+      listEl.appendChild(el("li", "vocab-more",
+        `…and ${all.length - shown.length} more`));
+    }
+    // glosses for the listed lemmas load lazily (shards cached per letter)
+    const lemmas = Array.from(new Set(shown
+      .map(([, e]) => e.lemma).filter((l): l is string => !!l)));
+    if (lemmas.length) {
+      void loadGloss(lemmas).then((glosses) => {
+        if (!panel.isConnected) return;
+        const rows = listEl.querySelectorAll<HTMLElement>(".vocab-gloss");
+        shown.forEach(([, e], i) => {
+          const g: Gloss | undefined = e.lemma
+            ? glosses.get(stripAccents(e.lemma)) : undefined;
+          if (g && rows[i]) rows[i].textContent = g.g;
+        });
+      }).catch(() => {});
+    }
+  };
+  document.body.appendChild(panel);
+  renderAll();
 }
 
 /** Explicit-click confirmation modal for bulk marking. */

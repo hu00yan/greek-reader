@@ -273,6 +273,26 @@ function yourData(): El {
   return wrap;
 }
 
+/** Small keyboard-shortcut reference (matches the keydown handlers in
+ *  home.ts, render.ts, lexicon.ts, and the reader find bar in main.ts). */
+function shortcutList(): El {
+  const ul = el("ul", "shortcut-list");
+  const rows: Array<[string, string]> = [
+    ["/", "Focus the catalog search on the home page"],
+    ["E", "Expand or collapse every candidate parse in the reader"],
+    ["Enter", "In the reader’s Find box: search, then step to the next match"],
+    ["Esc", "Close the lexicon, the side panel, or clear the Find box"],
+  ];
+  for (const [keys, desc] of rows) {
+    const item = el("li");
+    const kbd = el("kbd", undefined, keys);
+    item.appendChild(kbd);
+    item.appendChild(document.createTextNode(` — ${desc}`));
+    ul.appendChild(item);
+  }
+  return ul;
+}
+
 export function renderAbout(app: HTMLElement): void {
   app.replaceChildren();
 
@@ -311,11 +331,16 @@ export function renderAbout(app: HTMLElement): void {
 
   app.appendChild(h2("Your vocabulary & bookmarks"));
   app.appendChild(p(
-    "Reading features: tap any word and use “Mark known ✓” to dim words you " +
-    "know, switch the toolbar Vocab toggle to highlight what is left, star " +
-    "lines to bookmark them, and share ?ref= deep links to exact verses.",
+    "Reading features: click any word and use “Mark known ✓” to dim words " +
+    "you know, switch the toolbar Vocab toggle to highlight what is left, " +
+    "open “Known list” to review those words, star lines to bookmark them, " +
+    "search the whole work with the toolbar Find box, and share ?ref= deep " +
+    "links to exact verses.",
   ));
   app.appendChild(yourData());
+
+  app.appendChild(h2("Keyboard shortcuts"));
+  app.appendChild(shortcutList());
 
   app.appendChild(h2("Development method"));
   app.appendChild(p(

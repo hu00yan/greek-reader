@@ -8,8 +8,12 @@
 // Keyboard: Enter focuses first result; ArrowUp/Down navigate; Esc closes.
 import { fromBeta } from "./betacode";
 import { attachDrawerResize } from "./drawer-resize";
-import { fetchJSON, loadCatalog, loadMorph, loadGloss, stripAccents,
+import { fetchJSON, loadCatalog, loadMorph, loadGloss, loadPriors, stripAccents,
   type Gloss, type Parse } from "./api";
+import { lemmaKey, priorSurfaceKey, type PriorMap } from "./parse-rank";
+import {
+  mergeFeatures, morphClass, MORPH_CLASS_LABEL, splitByMorphClass,
+} from "./parse-merge";
 
 type El = HTMLElement;
 const el = (tag: string, cls?: string, text?: string): El => {
@@ -357,7 +361,19 @@ async function lookupAll(q: string): Promise<LemmaHit[]> {
     const morph = await loadMorph([q]);
     const parses = morph.get(stripped) ?? [];
     if (parses.length) {
-      const lemmas = Array.from(new Set(parses.map((p) => p.l)));
+      // Candidates in prior-ranked order: the most likely lemma first, same
+      // order the reader's default card shows. The prior map is keyed by the
+      // apostrophe-free surface, which is exactly the elided form here.
+      const prior = await loadPriors([q]).catch(() => new Map() as PriorMap);
+      const list = prior.get(priorSurfaceKey(q));
+      const lemmaRank = (lemma: string): number => {
+        if (!list) return 0;
+        const want = lemmaKey(lemma);
+        const at = list.findIndex(([l]) => l === want);
+        return at < 0 ? 0 : list.length - at;
+      };
+      const lemmas = Array.from(new Set(parses.map((p) => p.l)))
+        .sort((a, b) => lemmaRank(b) - lemmaRank(a));
       const glosses = await loadGloss(lemmas).catch(() =>
         new Map<string, Gloss>());
       for (const l of lemmas) {
@@ -427,6 +443,42 @@ function hitCard(h: LemmaHit): El {
         .join(" | ")));
   }
   if (h.gloss) card.appendChild(el("div", "gloss", h.gloss.g));
+
+  // Full analysis + all senses on click, same merge the reader panel uses:
+  // one row per lemma AND morph class (gender/number/case variants merge).
+  const detail = el("div", "lex-detail");
+  detail.hidden = true;
+  let hasDetail = false;
+  if (h.parses.length) {
+    hasDetail = true;
+    for (const part of splitByMorphClass(h.parses)) {
+      const row = el("div", "lex-parse");
+      const cls = morphClass(part[0]);
+      if (cls === "infinitive" || cls === "participle" || cls === "finite") {
+        row.appendChild(el("span", "morph-class", MORPH_CLASS_LABEL[cls]));
+      }
+      const feats = mergeFeatures(part).join(" · ");
+      if (feats) row.appendChild(el("span", "feats", feats));
+      detail.appendChild(row);
+    }
+  }
+  if (h.gloss?.s?.length) {
+    hasDetail = true;
+    for (const extra of h.gloss.s) {
+      detail.appendChild(el("div", "gloss gloss-more", extra));
+    }
+  }
+  if (hasDetail) {
+    card.appendChild(detail);
+    card.setAttribute("aria-expanded", "false");
+    card.title = "Show all analyses and senses";
+    card.addEventListener("click", () => {
+      const open = detail.hidden;
+      detail.hidden = !open;
+      card.setAttribute("aria-expanded", String(open));
+      card.title = open ? "Hide analyses and senses" : "Show all analyses and senses";
+    });
+  }
   return card;
 }
 
