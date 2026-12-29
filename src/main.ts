@@ -10,6 +10,7 @@ import { closeTranslation, openTranslation } from "./translation";
 import { loadParticles } from "./particles";
 import { loadMeters } from "./meters";
 import { loadWorkCard, renderWorkCard } from "./workcard";
+import { createSyntaxToggle, loadSyntax, setCurrentSyntax } from "./syntax";
 import { initDrawerWidth } from "./drawer-resize";
 import { closeLexicon, lexiconButton } from "./lexicon";
 import { initPaste } from "./paste";
@@ -52,6 +53,7 @@ async function go(): Promise<void> {
   closeTranslation();
   closeLexicon();
   setProsodyWorkId(null);
+  setCurrentSyntax(null);
   setMeterWorkKey(null);
   setConcordWorkKey(null);
   setUnitContext(null, null);
@@ -685,8 +687,16 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   }
   if (!current() || kind !== "verse") return;
   setProsodyWorkId(`${tlg}--${work.id}`);
-  const patterns = await loadProsody(work.id, tlg);
-  if (!current() || !patterns?.size) return;
+  const [patterns, syntax] = await Promise.all([
+    loadProsody(work.id, tlg),
+    loadSyntax(tlg, work.id),
+  ]);
+  if (!current()) return;
+  if (syntax?.units) {
+    setCurrentSyntax(syntax);
+    controls.root.appendChild(createSyntaxToggle());
+  }
+  if (!patterns?.size) return;
   controls.root.appendChild(createProsodyToggle(work.id, tlg));
   // rows painted before data arrived (page 1) get their scans now
   ensureScansionDOM();

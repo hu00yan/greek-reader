@@ -1895,3 +1895,15 @@ body.show-prosody .scansion-note { display: block; }
 .concord-ctx { color: var(--text); }
 .concord-hit { color: var(--accent); font-weight: 600; }
 .concord-counts { font-size: 0.74rem; color: var(--faint); margin: 4px 0 8px; }
+
+/* ---- T4 dependency syntax ---- */
+.w.syn-hl {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: 3px;
+}
+.w.syn-active {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  outline: 1px solid var(--accent);
+  border-radius: 3px;
+}
+.syntax-entry .morph-class { margin-left: 6px; }

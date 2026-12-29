@@ -11,6 +11,11 @@ import { particleFor, particleRefHref, type Particle } from "./particles";
 import { isLyricMeter, meterFor } from "./meters";
 import { meterNote } from "./meter-notes";
 import { loadConcordance, type ConcordEntry, type ConcordExample } from "./concordance";
+import {
+  currentSyntax, isSyntaxEnabled, onSyntaxToggle, sentenceUnits,
+  syntaxSubtree, syntaxWordInfo,
+} from "./syntax";
+import { deprelLabel } from "./deprel";
 export { diffTokens, lemmaCount, mergeFeatures };
 export type { Gloss };
 import { applyClasses, attachChip, isKnown, markKnown, toolbarControls, unmarkKnown } from "./vocab";
@@ -665,7 +670,9 @@ export function renderUnits(
       if (restWords.length) greek.appendChild(document.createTextNode(" "));
     }
 
+    const wordOffset = unit.words.length - restWords.length;
     restWords.forEach((w, i) => {
+      const tokenIdx = wordOffset + i;
       const parses = ctx.morph.get(stripAccents(w)) ?? [];
       const span = el("span", "w", w);
       span.tabIndex = 0;
@@ -681,18 +688,20 @@ export function renderUnits(
         // word click: full side panel (all analyses + LSJ) — acceptance
         // behaviour — and, when several candidates exist, also expand the
         // inline candidate list in place.
-        openPanel(span, w, ctx);
+        highlightSyntax(unit.ref ?? "", tokenIdx);
+        openPanel(span, w, ctx, unit.ref ?? "", tokenIdx);
         if (many) toggleExpanded(w, ctx);
       });
       span.addEventListener("keydown", (event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          openPanel(span, w, ctx);
+          highlightSyntax(unit.ref ?? "", tokenIdx);
+          openPanel(span, w, ctx, unit.ref ?? "", tokenIdx);
           if (many) toggleExpanded(w, ctx);
         }
       });
       // double-click keeps the full side panel too (no-op if already open)
-      span.addEventListener("dblclick", () => openPanel(span, w, ctx));
+      span.addEventListener("dblclick", () => openPanel(span, w, ctx, unit.ref ?? "", tokenIdx));
       greek.appendChild(span);
       if (i < restWords.length - 1) {
         greek.appendChild(document.createTextNode(" "));
@@ -1566,6 +1575,52 @@ function openParticlePanel(p: Particle): void {
   panelEl.querySelector<HTMLButtonElement>(".close-btn")?.focus();
 }
 
+/* ---------------- T4 syntax highlighting ---------------- */
+
+function clearSyntaxHighlight(): void {
+  document.querySelectorAll(".w.syn-hl, .w.syn-active").forEach((n) =>
+    n.classList.remove("syn-hl", "syn-active"));
+}
+
+/** Highlight the dependency subtree of the clicked word, across every line of
+ *  the same treebank sentence that is currently painted. */
+function highlightSyntax(ref: string, idx: number): void {
+  clearSyntaxHighlight();
+  if (!isSyntaxEnabled()) return;
+  const sub = syntaxSubtree(ref, idx);
+  if (!sub) return;
+  const sid = sub.sid;
+  for (const unit of sentenceUnits(sid)) {
+    const rows = Array.from(document.querySelectorAll<HTMLElement>(
+      `#app [data-unit-ref="${CSS.escape(unit.ref)}"]`));
+    for (const row of rows) {
+      const spans = Array.from(row.querySelectorAll<HTMLElement>(
+        ":scope > .greek-line > .w"));
+      unit.tokens.forEach((tok, i) => {
+        const span = spans[i];
+        if (!span) return;
+        if (tokenIsActive(tok, ref, idx, unit.ref)) span.classList.add("syn-active");
+        else if (sub.ids.has(tok.i)) span.classList.add("syn-hl");
+      });
+    }
+  }
+}
+
+function tokenIsActive(tok: { i: number }, ref: string, idx: number, unitRef: string): boolean {
+  // active word is the clicked span, marked through the DOM after highlighting
+  const unit = currentSyntax()?.units?.[unitRef];
+  if (!unit || unitRef !== ref) return false;
+  const t = unit.tokens[idx];
+  return !!t && t.i === tok.i;
+}
+
+function bindSyntaxToggleHooks(): void {
+  onSyntaxToggle(() => {
+    if (!isSyntaxEnabled()) clearSyntaxHighlight();
+  });
+}
+bindSyntaxToggleHooks();
+
 /** Jump to a concordance example: same-work rows scroll if already painted,
  *  otherwise route to the work/ref deep link. */
 function jumpToConcordExample(workKey: string, ref: string): void {
@@ -1644,7 +1699,7 @@ function concordBlock(lemma: string, entry: ConcordEntry): El {
   return block;
 }
 
-function openPanel(span: El, word: string, ctx: RenderCtx): void {
+function openPanel(span: El, word: string, ctx: RenderCtx, unitRef = "", wordIdx = -1): void {
   const p = ensurePanel();
   const body = p.querySelector(".panel-body") as El;
   body.replaceChildren();
@@ -1690,6 +1745,27 @@ function openPanel(span: El, word: string, ctx: RenderCtx): void {
   if (particle) {
     body.appendChild(el("h3", undefined, "Particle"));
     particleBody(body, particle);
+  }
+
+  if (unitRef && wordIdx >= 0 && isSyntaxEnabled()) {
+    const info = syntaxWordInfo(unitRef, wordIdx);
+    if (info) {
+      body.appendChild(el("h3", undefined, "Syntax"));
+      const entry = el("div", "entry syntax-entry");
+      entry.appendChild(el("span", "lemma", info.token.lemma || info.token.form));
+      entry.appendChild(el("span", "morph-class", deprelLabel(info.token.dep)));
+      entry.appendChild(el("div", "dict-gloss",
+        `${info.token.form} (${info.token.upos}) — ${deprelLabel(info.token.dep)}`));
+      const headLine = info.head
+        ? `Head: ${info.head.form} (${info.head.lemma}) — ${deprelLabel(info.head.dep)}`
+        : "Head: root of the sentence";
+      entry.appendChild(el("div", "dict-gloss dict-gloss-more", headLine));
+      if (info.dependents.length) {
+        entry.appendChild(el("div", "dict-gloss dict-gloss-more",
+          "Dependents: " + info.dependents.map((d) => `${d.form} (${deprelLabel(d.dep)})`).join(", ")));
+      }
+      body.appendChild(entry);
+    }
   }
 
   if (parses.length === 0) {
