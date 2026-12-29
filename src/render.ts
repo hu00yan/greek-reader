@@ -16,6 +16,10 @@ import {
   syntaxSubtree, syntaxWordInfo,
 } from "./syntax";
 import { deprelLabel } from "./deprel";
+import {
+  generateNotesForUnit, noteForUnit, type NotesFile,
+  type NotesPassage,
+} from "./notes";
 export { diffTokens, lemmaCount, mergeFeatures };
 export type { Gloss };
 import { applyClasses, attachChip, isKnown, markKnown, toolbarControls, unmarkKnown } from "./vocab";
@@ -555,6 +559,18 @@ function aiButtonForUnit(unit: Unit): El {
   return b;
 }
 
+function notesButtonForUnit(unit: Unit, ctx: RenderCtx): El {
+  const b = el("button", "ai-btn notes-btn", "❖ Notes") as HTMLButtonElement;
+  b.type = "button";
+  b.title = "Close-reading notes for this unit";
+  b.setAttribute("aria-label", `Notes for ${unit.ref || "unit"}`);
+  b.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    openNotesPanel(unit, ctx);
+  });
+  return b;
+}
+
 let currentProsodyWorkId: string | null = null;
 let currentMeterKey: string | null = null;
 let currentConcordWorkKey: string | null = null;
@@ -633,6 +649,7 @@ export function renderUnits(
     if (star) actions.appendChild(star);
     const copy = copyLinkButtonFor(domRef ?? unit.ref);
     if (copy) actions.appendChild(copy);
+    actions.appendChild(notesButtonForUnit(unit, ctx));
     actions.appendChild(aiButtonForUnit(unit));
     head.appendChild(actions);
     row.appendChild(head);
@@ -1697,6 +1714,172 @@ function concordBlock(lemma: string, entry: ConcordEntry): El {
     .join(" · ");
   if (counts) block.appendChild(el("p", "concord-counts", `Top works: ${counts}`));
   return block;
+}
+
+/** Render the tabs + evidence of a close-reading notes passage into body. */
+function notesPassageBody(body: El, file: NotesFile, passage: NotesPassage): void {
+  if (!file.reviewed) {
+    const badge = el("span", "notes-badge", "Unreviewed draft");
+    badge.title = `model: ${file.model} · prompt ${file.promptVersion}`;
+    body.appendChild(badge);
+  }
+  const tabs = el("div", "notes-tabs");
+  const panel = el("div", "notes-content");
+  const panes: Array<{ id: string; label: string; build: () => El }> = [
+    {
+      id: "says", label: "What it says", build: () => {
+        const c = el("div");
+        c.appendChild(el("h4", undefined, "Literal (word order kept)"));
+        c.appendChild(el("p", "notes-text", passage.literal));
+        c.appendChild(el("h4", undefined, "Reading"));
+        c.appendChild(el("p", "notes-text", passage.reading));
+        if (passage.syntax?.length) {
+          c.appendChild(el("h4", undefined, "Syntax"));
+          const ul = el("ul", "notes-list");
+          for (const s of passage.syntax) ul.appendChild(el("li", undefined, s));
+          c.appendChild(ul);
+        }
+        if (passage.words?.length) {
+          c.appendChild(el("h4", undefined, "Words"));
+          for (const w of passage.words) {
+            const d = el("div", "notes-word");
+            d.appendChild(el("strong", undefined, w.form));
+            d.appendChild(document.createTextNode(` — ${w.lemma}: ${w.sense}. ${w.note}`));
+            c.appendChild(d);
+          }
+        }
+        return c;
+      },
+    },
+    {
+      id: "form", label: "How it says it", build: () => {
+        const c = el("div");
+        if (passage.form?.length) {
+          const ul = el("ul", "notes-list");
+          for (const s of passage.form) ul.appendChild(el("li", undefined, s));
+          c.appendChild(ul);
+        } else {
+          c.appendChild(el("p", "notes-muted", "No form notes in this draft."));
+        }
+        if (passage.questions?.length) {
+          c.appendChild(el("h4", undefined, "Questions to test"));
+          const ul = el("ul", "notes-list");
+          for (const q of passage.questions) ul.appendChild(el("li", undefined, q));
+          c.appendChild(ul);
+        }
+        return c;
+      },
+    },
+    {
+      id: "debate", label: "Where scholars differ", build: () => {
+        const c = el("div");
+        if (!passage.debate?.length) {
+          c.appendChild(el("p", "notes-muted",
+            "No verified scholarly positions curated in this draft."));
+          return c;
+        }
+        for (const d of passage.debate) {
+          c.appendChild(el("p", "notes-text", d.text));
+          for (const pos of d.positions ?? []) {
+            c.appendChild(el("div", "notes-word",
+              `${pos.who}${pos.year ? ` (${pos.year})` : ""}: ${pos.claim} — ${pos.source}`));
+          }
+        }
+        return c;
+      },
+    },
+    {
+      id: "reception", label: "Afterlife", build: () => {
+        const c = el("div");
+        if (!passage.reception?.length) {
+          c.appendChild(el("p", "notes-muted", "No verified reception notes curated in this draft."));
+          return c;
+        }
+        const ul = el("ul", "notes-list");
+        for (const r of passage.reception) ul.appendChild(el("li", undefined, r));
+        c.appendChild(ul);
+        return c;
+      },
+    },
+  ];
+  let active = panes[0].id;
+  const paint = (): void => {
+    panel.replaceChildren();
+    const cur = panes.find((p) => p.id === active) ?? panes[0];
+    panel.appendChild(cur.build());
+    for (const btn of Array.from(tabs.querySelectorAll<HTMLButtonElement>("button"))) {
+      btn.classList.toggle("active", btn.dataset.tab === active);
+      btn.setAttribute("aria-pressed", String(btn.dataset.tab === active));
+    }
+  };
+  for (const p of panes) {
+    const btn = el("button", "notes-tab", p.label) as HTMLButtonElement;
+    btn.type = "button";
+    btn.dataset.tab = p.id;
+    btn.addEventListener("click", () => { active = p.id; paint(); });
+    tabs.appendChild(btn);
+  }
+  body.appendChild(tabs);
+  body.appendChild(panel);
+  paint();
+
+  if (passage.evidence?.length) {
+    body.appendChild(el("h4", undefined, "Evidence"));
+    const ul = el("ul", "notes-evidence");
+    for (const e of passage.evidence) ul.appendChild(el("li", undefined, `[${e.type}] ${e.ref}`));
+    body.appendChild(ul);
+  }
+  if (passage.uncertain?.length) {
+    body.appendChild(el("h4", undefined, "Uncertain / limits"));
+    const ul = el("ul", "notes-uncertain");
+    for (const u of passage.uncertain) ul.appendChild(el("li", undefined, u));
+    body.appendChild(ul);
+  }
+}
+
+function openNotesPanel(unit: Unit, ctx: RenderCtx): void {
+  const panelEl = ensurePanel();
+  const body = panelEl.querySelector(".panel-body") as El;
+  body.replaceChildren();
+  document.querySelectorAll(".w.active").forEach((n) => n.classList.remove("active"));
+  body.appendChild(el("h2", undefined, `Notes — ${unit.ref || "unit"}`));
+  const found = noteForUnit(unit.ref ?? "");
+  if (found) {
+    notesPassageBody(body, found.file, found.passage);
+  } else {
+    const intro = el("p", "notes-muted",
+      "No precomputed notes ship for this unit. You can generate a single-pass close reading with your configured AI provider (BYOK).");
+    body.appendChild(intro);
+    const btn = el("button", "notes-gen-btn", "Generate notes (BYOK)") as HTMLButtonElement;
+    btn.type = "button";
+    btn.addEventListener("click", () => {
+      btn.disabled = true;
+      btn.textContent = "Generating…";
+      const extras: string[] = [];
+      for (const w of unit.words) {
+        const ps = ctx.morph.get(stripAccents(w)) ?? [];
+        if (ps.length) extras.push(`${w}: ${ps.slice(0, 3).map((p) => p.l).join(", ")}`);
+      }
+      const route = location.hash.replace(/^#\//, "").split("?")[0];
+      const workKey = route.replace("/", "--");
+      void generateNotesForUnit(workKey, unit.ref ?? "", unit.words, extras)
+        .then(({ file, passage }) => {
+          if (!panelEl || panelEl.classList.contains("hidden")) return;
+          body.replaceChildren();
+          body.appendChild(el("h2", undefined, `Notes — ${unit.ref || "unit"}`));
+          notesPassageBody(body, file, passage);
+        })
+        .catch((e) => {
+          btn.disabled = false;
+          btn.textContent = "Generate notes (BYOK)";
+          intro.textContent = `Generation failed: ${(e as Error).message}`;
+        });
+    });
+    body.appendChild(btn);
+  }
+  panelEl.classList.remove("hidden");
+  document.body.classList.add("panel-open");
+  panelEl.querySelector<HTMLButtonElement>(".close-btn")?.focus();
 }
 
 function openPanel(span: El, word: string, ctx: RenderCtx, unitRef = "", wordIdx = -1): void {

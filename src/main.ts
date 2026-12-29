@@ -11,6 +11,7 @@ import { loadParticles } from "./particles";
 import { loadMeters } from "./meters";
 import { loadWorkCard, renderWorkCard } from "./workcard";
 import { createSyntaxToggle, loadSyntax, setCurrentSyntax } from "./syntax";
+import { loadNotes, setCurrentNotesWork } from "./notes";
 import { initDrawerWidth } from "./drawer-resize";
 import { closeLexicon, lexiconButton } from "./lexicon";
 import { initPaste } from "./paste";
@@ -54,6 +55,7 @@ async function go(): Promise<void> {
   closeLexicon();
   setProsodyWorkId(null);
   setCurrentSyntax(null);
+  setCurrentNotesWork(null);
   setMeterWorkKey(null);
   setConcordWorkKey(null);
   setUnitContext(null, null);
@@ -150,6 +152,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   let kind: "verse" | "prose" = "verse";
   setMeterWorkKey(`${tlg}--${work.id}`);
   setConcordWorkKey(`${tlg}--${work.id}`);
+  setCurrentNotesWork(`${tlg}--${work.id}`);
   const ctx: RenderCtx = {
     morph: new Map(), gloss: new Map(), prior: new Map(),
     genre: genreFor(tlg), tlg,
@@ -665,7 +668,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     document.removeEventListener("tr-closed", onTrClosed);
     translationVersion++;
   };
-  await Promise.all([loadParticles().catch(() => {}), loadMeters().catch(() => {})]);
+  await Promise.all([loadParticles().catch(() => {}), loadMeters().catch(() => {}), loadNotes(tlg, work.id).catch(() => null)]);
   await loadNextPage();
   if (!current()) return;
   paintPager();

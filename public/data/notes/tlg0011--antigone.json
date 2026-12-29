@@ -1,0 +1,101 @@
+{
+ "schema": 1,
+ "work": "tlg0011--antigone",
+ "promptVersion": "close-reading-v1",
+ "model": "curated-draft/manual",
+ "reviewed": false,
+ "passages": [
+  {
+   "ref": "1-10",
+   "units": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10"
+   ],
+   "literal": "O common own-sister of Ismene head, — do you know what of Zeus, of the evils from Oedipus, which sort not for us two still living he fulfils? For nothing—neither grievous nor without ruin—nor shameful nor dishonouring is, such as not of your and my evils I have not seen. And now what is this again they say to all the city people a proclamation to have set the general just now? Do you have something and have heard it, or does it escape you that to friends coming of enemies evils?",
+   "reading": "O sister, true child of my own mother, Ismene, do you know whether Zeus will not fulfil for us two, still living, some evil that comes from Oedipus? For there is nothing—no pain, no ruin, no shame, no dishonour—that I have not seen among your sufferings and mine. And now, what is this new proclamation that they say the general has just made to all the citizens? Have you heard anything, or does it escape you that evils are coming upon our friends from our enemies?",
+   "syntax": [
+    "Line 1: ὦ ... κάρα is a vocative address; κοινὸν αὐτάδελφον Ἰσμήνης κάρα is an appositional noun phrase (κάρα stands periphrastically for a person).",
+    "Lines 2-3: ἆρ' οἶσθ' introduces an indirect question (ὅ τι ... τελεῖ); Ζεύς is subject of τελεῖ, and τῶν ἀπ' Οἰδίπου κακῶν is a partitive genitive with ὁποῖον.",
+    "Lines 4-6: οὐδέν ... ὁποῖον οὐ ... οὐκ ὄπωπ' ἐγώ uses repeated negatives for emphasis; τῶν σῶν τε κἀμῶν κακῶν depends on ὄπωπα.",
+    "Lines 7-10: τί τοῦτ' ... κήρυγμα is an accusative-and-infinitive construction after φασί ('they say that the general has set up this proclamation'); στείχοντα agrees with κακά, the subject of the infinitive clause after λανθάνει."
+   ],
+   "words": [
+    {
+     "form": "κοινὸν",
+     "lemma": "κοινός",
+     "sense": "common, shared (LSJ κοινός I)",
+     "note": "in the vocative phrase, 'common sister' stresses the shared kinship and fate."
+    },
+    {
+     "form": "κάρα",
+     "lemma": "κάρα",
+     "sense": "head; in tragedy, a periphrastic term for a person (LSJ κάρα 3)",
+     "note": "here it stands for Ismene herself in an elevated address."
+    },
+    {
+     "form": "οἶσθα",
+     "lemma": "οἶδα",
+     "sense": "know, have knowledge of (LSJ οἶδα I)",
+     "note": "second-person singular perfect with present meaning."
+    },
+    {
+     "form": "τελεῖ",
+     "lemma": "τελέω",
+     "sense": "fulfil, accomplish (LSJ τελέω I)",
+     "note": "the verb governs ὁποῖον ... κακῶν; Zeus is its subject."
+    },
+    {
+     "form": "ἄτης",
+     "lemma": "ἄτη",
+     "sense": "bewilderment, ruin (LSJ ἄτη I)",
+     "note": "genitive of quality with ἄτερ: 'apart from ruin'."
+    },
+    {
+     "form": "κήρυγμα",
+     "lemma": "κήρυγμα",
+     "sense": "proclamation (LSJ κήρυγμα I)",
+     "note": "the edict of Creon reported by Ismene/Antigone before it is shown on stage."
+    }
+   ],
+   "form": [
+    "Particles: οὐδέ ... οὔτε ... οὔτε (lines 4-5) build a negative catalogue; καὶ νῦν (line 7) marks the turn to the new edict.",
+    "Word order: the opening vocative phrase is split by hyperbaton (ὦ κοινὸν αὐτάδελφον Ἰσμήνης κάρα); the interrogative ὁποῖον is held back to line 3 before τελεῖ.",
+    "Meter: iambic trimeter (spoken dialogue), consistent with the prologue of the play."
+   ],
+   "debate": [],
+   "reception": [],
+   "questions": [
+    "Why does Antigone address Ismene with a periphrastic 'head' phrase rather than by name?",
+    "What does the piling up of negatives in lines 4-6 add to the tone of the opening?"
+   ],
+   "evidence": [
+    {
+     "type": "text",
+     "ref": "Sophocles, Antigone 1-10 (Greek text in this corpus)"
+    },
+    {
+     "type": "lsj",
+     "ref": "LSJ s.v. κοινός, κάρα, οἶδα, τελέω, ἄτη, κήρυγμα"
+    },
+    {
+     "type": "treebank",
+     "ref": "AGDT 2.1, Antigone 1-3 (aligned in public/data/syntax/)"
+    }
+   ],
+   "uncertain": [
+    "Scholarly debate and reception notes are not curated in this draft.",
+    "The literal translation keeps Greek word order and is deliberately unidiomatic.",
+    "Draft is unreviewed (reviewed: false)."
+   ],
+   "quoteCheck": "pass"
+  }
+ ]
+}

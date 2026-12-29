@@ -1956,3 +1956,51 @@ body.tr-compare .tr-unit.tr-has-alt > .tr-alt {
   border-radius: 2px;
   padding: 0 1px;
 }
+
+/* ---- T9 close-reading notes ---- */
+.notes-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  padding: 0 5px;
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+.notes-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 10px; }
+.notes-tab {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.notes-tab.active { border-color: var(--accent); color: var(--accent); }
+.notes-content h4, .side-panel h4 {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 10px 0 3px;
+}
+.notes-text { font-size: 0.88rem; line-height: 1.5; margin: 3px 0; }
+.notes-muted { font-size: 0.85rem; color: var(--muted); }
+.notes-list, .notes-evidence, .notes-uncertain {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.notes-word { font-size: 0.84rem; margin: 4px 0; line-height: 1.45; }
+.notes-uncertain li { color: var(--muted); }
+.notes-gen-btn {
+  margin-top: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 5px;
+  padding: 5px 10px;
+  cursor: pointer;
+}

@@ -1,0 +1,109 @@
+{
+ "schema": 1,
+ "work": "tlg0012--iliad",
+ "promptVersion": "close-reading-v1",
+ "model": "curated-draft/manual",
+ "reviewed": false,
+ "passages": [
+  {
+   "ref": "1.1-1.10",
+   "units": [
+    "1.1",
+    "1.2",
+    "1.3",
+    "1.4",
+    "1.5",
+    "1.6",
+    "1.7",
+    "1.8",
+    "1.9",
+    "1.10"
+   ],
+   "literal": "Wrath sing, goddess, of Peleus' son Achilles—destructive, which myriad to Achaeans griefs made, many and mighty souls to Hades hurled of heroes, themselves and spoils made for dogs to birds and all, of Zeus and was being fulfilled the will—from which indeed the first [two] stood apart having quarrelled, Atreides king of men and godlike Achilles. Who then of gods brought the two together in strife to fight? Leto's and Zeus' son; for he to the king angered, plague through the army roused evil, and were dying the peoples...",
+   "reading": "Sing, goddess, the wrath of Achilles, son of Peleus, the destructive wrath that brought countless sorrows upon the Achaeans, hurled many mighty souls of heroes to Hades, and made their bodies prey for dogs and all the birds—so Zeus' will was fulfilled—from the moment when Atreides, lord of men, and godlike Achilles first stood apart in conflict. Which of the gods brought them together to fight in strife? The son of Leto and Zeus; for he, angry with the king, sent a deadly plague through the army, and the people were dying.",
+   "syntax": [
+    "Line 1: μῆνιν is the accusative object of the imperative ἄειδε; θεά is vocative; Πηληϊάδεω Ἀχιλῆος depends on μῆνιν.",
+    "Line 2: ἣ is a relative pronoun referring to μῆνιν and is subject of ἔθηκε; ἄλγε' is its object.",
+    "Line 4: αὐτούς is set against ψυχάς; κύνεσσιν and οἰωνοῖσί are dative complements of τεῦχε.",
+    "Line 5: Διὸς βουλή is subject of ἐτελείετο ('Zeus' will was being fulfilled').",
+    "Lines 6-7: the dual verb διαστήτην has the two subjects Ἀτρείδης ... καὶ δῖος Ἀχιλλεύς; τε ... καί links them.",
+    "Line 9: υἱός answers the question τίς of line 8; ὅ refers to Apollo and is subject of the following clause."
+   ],
+   "words": [
+    {
+     "form": "μῆνιν",
+     "lemma": "μῆνις",
+     "sense": "wrath (LSJ μῆνις I)",
+     "note": "first word of the poem and its announced subject."
+    },
+    {
+     "form": "ἄειδε",
+     "lemma": "ἀείδω",
+     "sense": "sing; sing of (LSJ ἀείδω I / II.1)",
+     "note": "imperative addressing the goddess."
+    },
+    {
+     "form": "οὐλομένην",
+     "lemma": "οὐλόμενος",
+     "sense": "accursed, destructive (LSJ οὐλόμενος I)",
+     "note": "agrees with μῆνιν; its position after Ἀχιλῆος creates a hyperbaton."
+    },
+    {
+     "form": "ἄλγε'",
+     "lemma": "ἄλγος",
+     "sense": "pain, grief (LSJ ἄλγος 2)",
+     "note": "object of ἔθηκε."
+    },
+    {
+     "form": "ψυχάς",
+     "lemma": "ψυχή",
+     "sense": "departed spirit, ghost (LSJ ψυχή II)",
+     "note": "in Homer, the shades sent to Hades."
+    },
+    {
+     "form": "βουλή",
+     "lemma": "βουλή",
+     "sense": "will, determination, esp. of the gods (LSJ βουλή I)",
+     "note": "Διὸς βουλή frames the plot as divine plan."
+    },
+    {
+     "form": "ἔριδι",
+     "lemma": "ἔρις",
+     "sense": "strife, quarrel (LSJ ἔρις I)",
+     "note": "dative with ξυνέηκε in line 8."
+    }
+   ],
+   "form": [
+    "Particles: δέ (lines 3, 5) marks narrative turns; τε ... καί links paired items (lines 5, 7); δή in line 6 is emphatic; ἄρ in line 8 marks the surprised question.",
+    "Word order: οὐλομένην is separated from μῆνιν by Πηληϊάδεω Ἀχιλῆος (hyperbaton); the relative clause stretches across lines 2-5.",
+    "Meter: dactylic hexameter."
+   ],
+   "debate": [],
+   "reception": [],
+   "questions": [
+    "Why does the proem delay the name Achilles until the end of line 1?",
+    "How does the phrase Διὸς βουλή (line 5) frame the conflict that follows?"
+   ],
+   "evidence": [
+    {
+     "type": "text",
+     "ref": "Homer, Iliad 1.1-10 (Greek text in this corpus)"
+    },
+    {
+     "type": "lsj",
+     "ref": "LSJ s.v. μῆνις, ἀείδω, οὐλόμενος, ἄλγος, ψυχή, βουλή, ἔρις"
+    },
+    {
+     "type": "treebank",
+     "ref": "AGDT 2.1, Iliad 1.1-10 (aligned in public/data/syntax/)"
+    }
+   ],
+   "uncertain": [
+    "Scholarly debate and reception notes are not curated in this draft.",
+    "The literal translation keeps Greek word order and is deliberately unidiomatic.",
+    "Draft is unreviewed (reviewed: false)."
+   ],
+   "quoteCheck": "pass"
+  }
+ ]
+}
