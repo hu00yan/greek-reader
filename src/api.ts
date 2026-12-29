@@ -15,6 +15,9 @@ export interface CatalogWork {
   title: string;
   titleZh?: string;
   translation?: { files: string[]; translator?: string; year?: string | number; license?: string };
+  /** All available translations (T8 compare); translation[] entries are the
+   *  primary + secondary public-domain editions when more than one exists. */
+  translations?: Array<{ files: string[]; translator?: string; year?: string | number; license?: string; alignment?: string }>;
   urn: string;
   license: string;
   files: string[];

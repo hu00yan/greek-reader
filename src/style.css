@@ -1907,3 +1907,52 @@ body.show-prosody .scansion-note { display: block; }
   border-radius: 3px;
 }
 .syntax-entry .morph-class { margin-left: 6px; }
+
+/* ---- T8 translation comparison ---- */
+.tr-compare-btn {
+  margin-left: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 1px 8px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.tr-compare-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.tr-credits-alt { display: none; }
+body.tr-compare .tr-credits-alt { display: block; }
+.tr-alt {
+  display: none;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+  color: var(--text);
+}
+.tr-alt-ref {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--faint);
+  margin-right: 6px;
+}
+body.tr-compare .tr-unit.tr-has-alt {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 12px;
+}
+body.tr-compare .tr-unit.tr-has-alt > .tr-speaker,
+body.tr-compare .tr-unit.tr-has-alt > .tr-ref {
+  grid-column: 1 / -1;
+}
+body.tr-compare .tr-unit.tr-has-alt > .tr-alt {
+  display: block;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.tr-diff {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}

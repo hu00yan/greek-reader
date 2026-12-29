@@ -194,7 +194,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     if (translationWanted) closeTranslation();
     else { translationWanted = true; void refreshTranslation(); }
   };
-  if (work.translation?.files.length) controls.root.appendChild(trBtn);
+  if (work.translation?.files.length || work.translations?.length) controls.root.appendChild(trBtn);
 
   /* ---------------- find in this work ---------------- */
   // Searches every fetched unit accent-insensitively (find-text.ts) and jumps

@@ -95,6 +95,11 @@ interface TrMeta {
   translator?: string;
   year?: string | number;
   license?: string;
+  alignment?: string;
+}
+interface AltTranslation {
+  meta: TrMeta;
+  units: Array<{ ref: string; text: string }>;
 }
 
 export interface TranslationView {
@@ -113,6 +118,7 @@ export function closeTranslation(): void {
   const panel = document.getElementById("tr-drawer");
   panel?.classList.add("hidden");
   document.body.classList.remove("translation-open");
+  document.body.classList.remove("tr-compare");
   document.dispatchEvent(new Event("tr-closed"));
 }
 
@@ -179,6 +185,62 @@ function buildHeadbar(title: string, onClose: () => void): El {
   return bar;
 }
 
+/** Find a secondary translation unit for a Greek ref: exact match first,
+ *  else the nearest preceding paragraph anchor in the same book/section
+ *  (Butler's prose paragraphs are anchored at milestones like 1.1/1.5). */
+function altTextFor(alt: AltTranslation, ref: string): { text: string; unitRef: string } | null {
+  const exact = alt.units.find((u) => u.ref === ref);
+  if (exact) return { text: exact.text, unitRef: exact.ref };
+  const parse = (r: string): number[] | null => {
+    if (!/^[\d.]+$/.test(r)) return null;
+    return r.split(".").map(Number);
+  };
+  const cur = parse(ref);
+  if (!cur) return null;
+  let best: { text: string; unitRef: string; key: number[] } | null = null;
+  for (const u of alt.units) {
+    const k = parse(u.ref);
+    if (!k || k.length !== cur.length) continue;
+    if (k.slice(0, -1).join(".") !== cur.slice(0, -1).join(".")) continue;
+    if (k[k.length - 1] <= cur[cur.length - 1] &&
+        cur[cur.length - 1] - k[k.length - 1] <= 6) {
+      if (!best || k[k.length - 1] > best.key[best.key.length - 1]) {
+        best = { text: u.text, unitRef: u.ref, key: k };
+      }
+    }
+  }
+  return best ? { text: best.text, unitRef: best.unitRef } : null;
+}
+
+/** Simple word-level comparison: mark tokens not in the LCS as changed. */
+function appendDiffWords(container: El, text: string, other: string): void {
+  const words = text.split(/\s+/).filter(Boolean);
+  const ow = other.split(/\s+/).filter(Boolean);
+  const norm = (w: string): string => w.toLowerCase().replace(/[^\p{L}]+/gu, "");
+  const a = words.map(norm);
+  const b = ow.map(norm);
+  const dp: Int32Array[] = Array.from({ length: a.length + 1 }, () => new Int32Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      dp[i][j] = a[i] && a[i] === b[j]
+        ? dp[i + 1][j + 1] + 1
+        : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const keep = new Array<boolean>(words.length).fill(false);
+  let i = 0, j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] && a[i] === b[j]) { keep[i] = true; i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else j++;
+  }
+  words.forEach((w, k) => {
+    if (k) container.appendChild(document.createTextNode(" "));
+    if (keep[k]) container.appendChild(document.createTextNode(w));
+    else container.appendChild(el("mark", "tr-diff", w));
+  });
+}
+
 export async function openTranslation(
   work: CatalogWork,
   greekUnits: () => Unit[],
@@ -188,8 +250,11 @@ export async function openTranslation(
   scrollCleanup?.();
   scrollCleanup = null;
   const meta = (work as { translation?: TrMeta }).translation;
-  const files = meta?.files ?? [];
-  if (!files.length) return null;
+  const allMetas: TrMeta[] = ((work as { translations?: TrMeta[] }).translations?.length
+    ? (work as { translations?: TrMeta[] }).translations!
+    : meta ? [meta] : []).filter((m) => (m.files ?? []).length);
+  if (!allMetas.length) return null;
+  const files = allMetas[0].files ?? [];
 
   let panel = document.getElementById("tr-drawer") as El | null;
   if (!panel) {
@@ -206,10 +271,16 @@ export async function openTranslation(
   panel.appendChild(buildHeadbar(`English — ${work.title}`, hide));
 
   const credits = el("p", "tr-credits");
-  const credit = creditLine(meta ?? {});
+  const credit = creditLine(allMetas[0]);
   if (credit) credits.textContent = credit;
   else credits.textContent = "Translation";
   panel.appendChild(credits);
+  const altMetas = allMetas.slice(1);
+  const altCredits = el("p", "tr-credits tr-credits-alt");
+  if (altMetas.length) {
+    altCredits.textContent = "Compare: " + altMetas.map((m) => creditLine(m)).join(" · ");
+    panel.appendChild(altCredits);
+  }
 
   const body = el("div", "tr-body");
   panel.appendChild(body);
@@ -221,10 +292,29 @@ export async function openTranslation(
 
   // fetch all translation parts (Greek WorkPart shape or trans {text} shape)
   let trUnits: Unit[] = [];
+  const alts: AltTranslation[] = [];
   try {
     const parts = await Promise.all(
       files.map((f) => fetchJSON<WorkPart & { alignment?: string; units: Array<Unit & { text?: string; w?: string }> }>(`data/${f}`)),
     );
+    for (const am of altMetas) {
+      try {
+        const aparts = await Promise.all(
+          (am.files ?? []).map((f) => fetchJSON<WorkPart & { alignment?: string; units: Array<{ ref?: string; text?: string; w?: string }> }>(`data/${f}`)),
+        );
+        const units: Array<{ ref: string; text: string }> = [];
+        for (const ap of aparts) {
+          for (const u of ap.units ?? []) {
+            const text = typeof u.text === "string" ? u.text
+              : typeof u.w === "string" ? u.w : "";
+            if (u.ref && text) units.push({ ref: u.ref, text });
+          }
+        }
+        if (units.length) alts.push({ meta: am, units });
+      } catch {
+        // secondary translation unavailable: compare simply stays hidden
+      }
+    }
     if (version !== requestVersion) return null;
     if (parts.some((part) => part.alignment === "loose")) {
       credits.append(" · Approximate alignment — consult the surrounding passage, not as a word-for-word translation.");
@@ -256,6 +346,25 @@ export async function openTranslation(
     note.appendChild(retry);
   }
   if (version !== requestVersion) return null;
+
+  // Translation comparison (T8): side-by-side column when a second public
+  // domain translation loaded; hidden entirely when none ships.
+  let compareOn = false;
+  if (alts.length) {
+    const compareBtn = el("button", "tr-compare-btn", "Compare translations") as HTMLButtonElement;
+    compareBtn.type = "button";
+    compareBtn.setAttribute("aria-pressed", "false");
+    compareBtn.addEventListener("click", () => {
+      compareOn = !compareOn;
+      compareBtn.setAttribute("aria-pressed", String(compareOn));
+      compareBtn.textContent = compareOn ? "Single translation" : "Compare translations";
+      document.body.classList.toggle("tr-compare", compareOn);
+      if (!compareOn) document.body.classList.remove("tr-compare");
+    });
+    credits.appendChild(document.createTextNode(" · "));
+    credits.appendChild(compareBtn);
+  }
+  document.body.classList.remove("tr-compare");
 
   // render English rows; verse aligns by ref, prose by sequence index
   // Speaker coloring: use English speaker names extracted from translation text's
@@ -377,6 +486,18 @@ export async function openTranslation(
     const refTxt = gu.ref || trUnits[j]?.ref || "";
     if (refTxt) row.appendChild(el("span", "tr-ref", refTxt));
     row.appendChild(el("div", "tr-text", txt || "—"));
+    if (alts.length && gu.ref) {
+      const alt = alts.map((a) => altTextFor(a, gu.ref!)).find((x) => x);
+      if (alt) {
+        const altDiv = el("div", "tr-alt");
+        altDiv.appendChild(el("span", "tr-alt-ref", `§${alt.unitRef}`));
+        const altWords = el("span", "tr-text");
+        appendDiffWords(altWords, alt.text, txt);
+        altDiv.appendChild(altWords);
+        row.appendChild(altDiv);
+        row.classList.add("tr-has-alt");
+      }
+    }
     if (j >= 0) used.add(j);
     body.appendChild(row);
     rows.push(row);
