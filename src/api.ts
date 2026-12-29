@@ -8,6 +8,7 @@
 //   data/texts/<tlg>/<work>-partNN.json   {"id","author","title","kind",
 //                                          "units":[{"ref","words"}]}
 import { fromBeta, toBeta } from "./betacode";
+import { lemmaKey } from "./parse-rank";
 
 export interface CatalogWork {
   id: string;
@@ -52,12 +53,18 @@ export interface Parse {
   f: string; // features
   x: string; // dialects / stem types
 }
+export interface GlossSense {
+  /** LSJ numbering: "I", "I.2", "II"… Empty for the unnumbered primary sense. */
+  n: string;
+  text: string;
+}
 export interface Gloss {
   u: string; // headword (Unicode)
   g: string; // first English sense — the short one shown under every word
-  /** Further English senses, most common next. Absent for single-sense
-   *  entries. The pipeline strips LSJ citation markup, so every string
-   *  here is display-ready English. */
+  /** Numbered LSJ senses in LSJ order (first one repeats as g). The pipeline
+   *  strips citation markup; every string is display-ready English. */
+  senses?: GlossSense[];
+  /** Legacy pre-T2 extra-sense list; kept so old shards still render. */
   s?: string[];
 }
 
@@ -145,7 +152,10 @@ async function loadShardMap<K, V>(
 ): Promise<Map<string, V>> {
   const letters = new Set<string>();
   for (const k of keys) {
-    const l = shardLetter(keyOf(k));
+    // Accent-kept keys (gloss homographs) may start with an accented vowel;
+    // fold accents before picking the shard letter (a no-op for morph/prior
+    // keys, which are already stripped).
+    const l = shardLetter(stripAccents(keyOf(k)));
     if (l) letters.add(l);
   }
   // One fetch per letter shard; a missing shard degrades to "no data" for its
@@ -165,7 +175,7 @@ async function loadShardMap<K, V>(
   })));
   const out = new Map<string, V>();
   for (const k of keys) {
-    const l = shardLetter(keyOf(k));
+    const l = shardLetter(stripAccents(keyOf(k)));
     if (!l) continue;
     const shard = shards.get(l);
     // hasOwnProperty: a lookup key of "__proto__" must not read
@@ -206,23 +216,34 @@ export async function loadPriors(forms: string[]): Promise<PriorMap> {
  *  by whatever was asked for, so a caller looking up "λέγω1" still finds the
  *  entry — without this the card shows a blank gloss. */
 export async function loadGloss(lemmas: string[], onProgress?: ShardProgress): Promise<Map<string, Gloss>> {
-  const stripped = Array.from(new Set(lemmas.map(stripAccents)));
-  let found = await loadShardMap<never, Gloss>(stripped, "data/gloss", (s) => s, onProgress);
-  const missing = stripped.filter((k) => !found.has(k));
-  if (!missing.length) return found;
-  // Second pass: ask for the un-numbered form of each miss.
-  const fallback = await loadShardMap<never, Gloss>(
-    missing.map((k) => k.replace(/\d+$/, "")), "data/gloss", (s) => s,
-  );
-  // Re-key onto the numbered keys that asked for them, so callers looking up
-  // "λέγω1" find the entry filed under "λέγω".
-  for (const orig of missing) {
-    const bare = orig.replace(/\d+$/, "");
-    if (bare === orig) continue;
-    const v = fallback.get(bare);
-    if (v) found.set(orig, v);
+  // Two-tier key: accent-sensitive lemma key first (θυμός ≠ θύμος), then the
+  // accent-stripped fallback for lemmas whose accentuation differs from LSJ.
+  const keys = new Set<string>();
+  for (const l of lemmas) {
+    if (!l) continue;
+    keys.add(lemmaKey(l));
+    keys.add(stripAccents(l.replace(/\d+$/, "")));
   }
-  return found;
+  const found = await loadShardMap<never, Gloss>(Array.from(keys), "data/gloss", (s) => s, onProgress);
+  const out = new Map<string, Gloss>();
+  for (const l of lemmas) {
+    if (!l) continue;
+    const exact = lemmaKey(l);
+    const stripped = stripAccents(l.replace(/\d+$/, ""));
+    const v = found.get(exact) ?? found.get(stripped);
+    if (!v) continue;
+    out.set(exact, v);
+    if (!out.has(stripped)) out.set(stripped, v);
+  }
+  return out;
+}
+
+/** Look up a lemma in a gloss map: accent-sensitive key first, then the
+ *  accent-less fallback (see loadGloss). */
+export function glossLookup(map: Map<string, Gloss>, lemma: string): Gloss | undefined {
+  if (!lemma) return undefined;
+  const bare = lemma.replace(/\d+$/, "");
+  return map.get(lemmaKey(bare)) ?? map.get(stripAccents(bare));
 }
 
 /* ---------------- live analysis (optional Pages Function) ---------------- */

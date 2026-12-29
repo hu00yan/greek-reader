@@ -100,7 +100,7 @@ XREF_RE = re.compile(
 LATIN_TARGET_RE = re.compile(r"\b(?:Lat|lat|latinus)\b\.?")
 GREEK_TARGET_RE = re.compile(r"[Ͱ-Ͽἀ-῿]")
 
-MAX_SENSES = 4          # "I. … II. … III. …" chunks we ever emit
+MAX_SENSES = 6          # "I. … II. … III. …" chunks we ever emit (T2: max 6)
 # Per-gloss budget. The collapsed card is the reader's default view and must
 # stay one to two lines, so the FIRST sense is cut hard; further senses only
 # appear on the expanded card and in the side panel, where there is room.
@@ -340,6 +340,7 @@ def clean_gloss(sense_html: str) -> str:
         s = ORPHAN_TAIL_RE.sub(r"\1", s).rstrip()
         if s == before:
             break
+    s = scrub_residue(s)
     return tidy(s)
 
 
@@ -382,3 +383,170 @@ def glosses_from_entry(entry_html: str) -> list[str]:
         if len(out) >= MAX_SENSES:
             break
     return out
+
+
+# ---------------------------------------------------------------------------
+# T2: numbered senses + citation-residue scrub (see pipeline/test_lsj_gloss.py)
+# ---------------------------------------------------------------------------
+
+# Parenthesised citation / attestation tags that carry no meaning: meter labels
+# ("(lyr)", "(anap)"), author or lexicon abbreviations ("(Hsch)", "(Sch)") and
+# cross-reference shorthands ("(cf)", "(q.v)", "(v.l)", "(s.v.l)").
+_CITE_PAREN_RE = re.compile(
+    r"\(\s*(?:"
+    r"lyr|anap|troch|dact|iamb|com|trag|epic|"
+    r"Hsch|Sch|Phot|Suid|Eust|Zon|Phryn|Moer|Thom|Choer|Doxop|Hdn|"
+    r"cf|q\.?\s*v\.?|s\.?\s*v\.?(?:\s*l\.?)?|v\.?\s*l\.?|codd?|sic|al|ib"
+    r")\s*\)", re.IGNORECASE)
+
+# A parenthesised proper-name citation or homonym tag: "(Leon)", "(Agath)",
+# "(A)", "(B)", "(Antip. Sid)". Grammatical notes like "(Pass)", "(Comp)",
+# "(Sup)" are protected by KEEP_UPPER.
+_NAME_PAREN_RE = re.compile(
+    r"\(\s*((?:[A-Z][a-z]{1,14}\.?|A|B)(?:\s+[A-Z][a-z]{1,12}\.?)*)\s*\)")
+# One-word parentheticals (lower or upper) that are grammar notes, not names.
+_KEEP_PAREN_WORDS = {
+    "Pass", "Comp", "Sup", "Act", "Mid", "Sc", "Pl", "Sg", "Dual",
+    "pl", "sg", "sc", "pass", "comp", "sup", "act", "mid",
+}
+
+# Bare cross-reference adverbs left after a <bibl> deletion.
+_BARE_CITE_RE = re.compile(r"\b(?:cf|al|ib)\.(?=\s|[,;:.!?)]|$)", re.IGNORECASE)
+# Bare LSJ author abbreviation followed by a citation number: "Dsc. 2.28",
+# "Il. 6.17", "Hsch. s.v." — never a meaning.
+_AUTHOR_REF_RE = re.compile(
+    r"\b[A-Z][A-Za-z]{1,12}\.(?:\s*[A-Z][A-Za-z]{1,12}\.)?\s*"
+    r"(?:\d[\d().,:]*|s\.\s*v\.?|v\.\s*l\.?)(?:,\s*\d[\d().,:]*)*")
+# Dangling "opp." pointer whose object was a citation that got deleted.
+_OPP_TAIL_RE = re.compile(r"\bopp\.\s*(?=[;:.,)]|$)", re.IGNORECASE)
+
+
+def scrub_residue(s: str) -> str:
+    """Remove LSJ citation debris conservative to the senses themselves."""
+    s = _CITE_PAREN_RE.sub(" ", s)
+
+    def name_paren(m: re.Match) -> str:
+        inner = m.group(1).strip()
+        if inner in _KEEP_PAREN_WORDS:
+            return m.group(0)
+        # "= Lat. (Lycosura)" — a Latin translation gloss keeps its gloss.
+        prefix = s[max(0, m.start() - 8):m.start()]
+        if re.search(r"\bLat\.\s*$", prefix):
+            return m.group(0)
+        return " "
+
+    s = _NAME_PAREN_RE.sub(name_paren, s)
+    s = _AUTHOR_REF_RE.sub(" ", s)
+    # "cf." / "al." are citation pointers wherever they appear.
+    s = re.sub(r"\bcf\.\s*(?:--)?\s*", " ", s, flags=re.IGNORECASE)
+    s = re.sub(r",?\s*\bal\.\s*", " ", s)
+    s = _BARE_CITE_RE.sub(" ", s)
+    s = _OPP_TAIL_RE.sub(" ", s)
+    # Dangling "=" left by a deleted cross-reference ("seeing, = ; to see").
+    s = re.sub(r"=\s*(?=[;:,.\])]|$)", " ", s)
+    # A bare "." left where a citation clause stood ("tray, , .") is debris.
+    s = re.sub(r"(?:[,;]\s*)+\.(?=\s*(?:$|[,;.]))", " ", s)
+    # Empty clauses and dangling separators around the deletions.
+    s = re.sub(r",\s*;", ";", s)
+    s = re.sub(r";\s*,", ",", s)
+    s = re.sub(r",\s*(?=[.;]|$)", "", s)
+    s = re.sub(r";\s*(?=[;.]|$)", "", s)
+    s = tidy(s)
+    # A detached citation period ("tray, , , .") is not part of the sense.
+    s = re.sub(r"[\s,;:]+$", "", s)
+    if s.endswith(".") and re.search(r"[,;:]\s*\.$", s):
+        s = s[:-1].rstrip(" ,;:")
+    s = re.sub(r"[\s,;]+$", "", s)
+    return s
+
+
+# Sense tags are flat siblings in the LSJ digitisation (level="1" then
+# level="2" n="I", level="3" n="2", ...), so a stack-based tag walk recovers
+# each block's own text, its level and its n attribute.
+_SENSE_TOKEN_RE = re.compile(r"<sense\b([^>]*)>|</sense>")
+
+
+def _sense_attr(attrs: str, name: str) -> str:
+    m = re.search(r'\b' + name + r'="([^"]*)"', attrs)
+    return m.group(1) if m else ""
+
+
+def sense_entries_from_entry(entry_html: str) -> list[dict[str, str]]:
+    """Numbered senses for one LSJ entry, in LSJ order (max MAX_SENSES).
+
+    Returns [{"n": "I", "text": "..."}, ...]; the unnumbered level-1 sense
+    keeps n = "". Level-3 children are labelled "<parent>.<n>" ("I.2") to
+    match the roadmap's example. Each text is cleaned with the same
+    conservative scrub as the short gloss and capped to the sense budget.
+    """
+    first = entry_html.find("<sense ")
+    if first < 0:
+        return []
+    body = entry_html[first:]
+    stack: list[dict[str, object]] = []
+    blocks: list[dict[str, object]] = []
+    for m in _SENSE_TOKEN_RE.finditer(body):
+        if m.group(0) == "</sense>":
+            if not stack:
+                continue
+            item = stack.pop()
+            start = int(item["start"])
+            inner = body[start:m.start()]
+            # Drop nested sense blocks from the parent's own text (nesting is
+            # rare, but a parent that contains only children must not repeat
+            # their text).
+            inner = re.sub(r"<sense\b[^>]*>.*?</sense>", " ", inner, flags=re.DOTALL)
+            item["html"] = inner
+            item["order"] = len(blocks) + int(item.get("seq", 0))  # filled below
+            blocks.append(item)
+        else:
+            attrs = m.group(1)
+            lv = _sense_attr(attrs, "level")
+            level = int(lv) if lv.isdigit() else 0
+            stack.append({
+                "start": m.end(), "level": level,
+                "n": _sense_attr(attrs, "n"),
+                "seq": len(blocks) + len(stack),
+            })
+    blocks.sort(key=lambda b: int(b["start"]))  # type: ignore[arg-type]
+
+    out: list[dict[str, str]] = []
+    seen: set[str] = set()
+    cur2 = ""
+    for b in blocks:
+        level = int(b["level"])  # type: ignore[arg-type]
+        if level not in (1, 2, 3):
+            continue
+        n_attr = str(b["n"])
+        if level == 1:
+            label = n_attr
+        elif level == 2:
+            cur2 = n_attr
+            label = n_attr
+        else:
+            label = f"{cur2}.{n_attr}" if cur2 else n_attr
+        html_ = str(b["html"])
+        text = clean_xref(html_)
+        if text is None:
+            text = clean_gloss(html_)
+        text = scrub_residue(text)
+        if len(text) < MIN_CHARS:
+            continue
+        budget = MAX_CHARS_FIRST if not out else MAX_CHARS
+        text = first_clauses(text, budget)
+        text = scrub_residue(text)
+        # first_clauses keeps a first clause even when it overshoots the
+        # budget; enforce the hard cap on a word boundary (T2: g <= 120,
+        # extra senses <= 120; the collapsed card uses the tighter budget).
+        if len(text) > budget:
+            cut = text.rfind(" ", 0, budget + 1)
+            text = text[:cut if cut > 0 else budget].rstrip(" ,;:-–—([\"'")
+            text = re.sub(r"\s*[,;:]\s*$", "", text)
+        if len(text) < MIN_CHARS or text in seen:
+            continue
+        seen.add(text)
+        out.append({"n": label, "text": text})
+        if len(out) >= MAX_SENSES:
+            break
+    return out
+

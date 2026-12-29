@@ -8,8 +8,8 @@
 // Keyboard: Enter focuses first result; ArrowUp/Down navigate; Esc closes.
 import { fromBeta } from "./betacode";
 import { attachDrawerResize } from "./drawer-resize";
-import { fetchJSON, loadCatalog, loadMorph, loadGloss, loadPriors, stripAccents,
-  type Gloss, type Parse } from "./api";
+import { fetchJSON, glossLookup, loadCatalog, loadMorph, loadGloss, loadPriors, stripAccents,
+  type Gloss, type GlossSense, type Parse } from "./api";
 import { lemmaKey, priorSurfaceKey, type PriorMap } from "./parse-rank";
 import {
   mergeFeatures, morphClass, MORPH_CLASS_LABEL, splitByMorphClass,
@@ -335,7 +335,8 @@ async function runSearch(): Promise<void> {
   let shown = 0;
   for (const list of hits) {
     for (const h of list) {
-      const k = `${stripAccents(h.lemma)}|${h.src}`;
+      // accent-kept key: θέα and θεά are different lemmas, not duplicates
+      const k = `${lemmaKey(h.lemma)}|${h.src}`;
       if (seen.has(k)) continue;
       seen.add(k);
       results!.appendChild(hitCard(h));
@@ -380,7 +381,7 @@ async function lookupAll(q: string): Promise<LemmaHit[]> {
         out.push({
           lemma: l,
           parses: parses.filter((p) => p.l === l),
-          gloss: glosses.get(stripAccents(l)),
+          gloss: glossLookup(glosses, l),
           src: "morph",
         });
       }
@@ -396,14 +397,27 @@ async function lookupAll(q: string): Promise<LemmaHit[]> {
       `data/gloss/${letter}.json`,
     ).catch(() => null);
     if (shard) {
+      // The shard holds both stripped fallback keys and accent-kept exact
+      // keys (homograph groups), so match on the accent-folded key and
+      // dedupe by headword instead of taking raw key order.
+      const seenU = new Set<string>();
       const keys = Object.keys(shard)
-        .filter((k) => k.startsWith(stripped))
-        .sort()
-        .slice(0, 25);
+        .filter((k) => stripAccents(k).startsWith(stripped))
+        // shortest first so an exact headword (θεά / θέα) is not crowded out
+        // by its longer derivatives before the 25-card cutoff.
+        .sort((a, b) =>
+          stripAccents(a).length - stripAccents(b).length ||
+          stripAccents(a).localeCompare(stripAccents(b)) ||
+          a.localeCompare(b));
       for (const k of keys) {
+        if (seenU.size >= 25) break;
         const g = shard[k];
+        if (!g) continue;
+        const u = g.u ?? k;
+        if (seenU.has(u)) continue;
+        seenU.add(u);
         out.push({
-          lemma: g?.u ?? k,
+          lemma: u,
           parses: [],
           gloss: g,
           src: "lsj",
@@ -462,9 +476,12 @@ function hitCard(h: LemmaHit): El {
       detail.appendChild(row);
     }
   }
-  if (h.gloss?.s?.length) {
+  const extras: string[] = h.gloss?.senses?.length
+    ? h.gloss.senses.slice(1).map((x: GlossSense) => x.n ? `${x.n}. ${x.text}` : x.text)
+    : (h.gloss?.s ?? []);
+  if (extras.length) {
     hasDetail = true;
-    for (const extra of h.gloss.s) {
+    for (const extra of extras) {
       detail.appendChild(el("div", "gloss gloss-more", extra));
     }
   }

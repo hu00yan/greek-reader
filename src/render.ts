@@ -1,12 +1,12 @@
 // Shared interlinear rendering: Greek units (verse lines or prose chunks)
 // with per-word parse cards, controls bar, and the click-for-details panel.
-import { loadCatalog, loadGloss, loadMorph, loadPriors, stripAccents,
-  type Catalog, type Gloss, type Parse, type Unit } from "./api";
+import { glossLookup, loadCatalog, loadGloss, loadMorph, loadPriors, stripAccents,
+  type Catalog, type Gloss, type GlossSense, type Parse, type Unit } from "./api";
 import {
   diffTokens, lemmaCount, mergeFeatures, morphClass, splitByMorphClass,
   MORPH_CLASS_LABEL,
 } from "./parse-merge";
-import { rankParses, scoreParse, type PriorMap } from "./parse-rank";
+import { lemmaKey, rankParses, scoreParse, type PriorMap } from "./parse-rank";
 export { diffTokens, lemmaCount, mergeFeatures };
 export type { Gloss };
 import { applyClasses, attachChip, isKnown, markKnown, toolbarControls, unmarkKnown } from "./vocab";
@@ -279,6 +279,24 @@ function parseCards(word: string, ctx: RenderCtx): El {
   return col;
 }
 
+/** Grouping key for candidate rows: exact lemma (accents KEPT, case folded)
+ *  so θυμός (spirit) and θύμος (thyme) never merge into one card, while
+ *  Πόλις/πόλις stay one row. */
+function lemmaGroupKey(lemma: string | undefined): string {
+  const raw = lemma ?? "";
+  return lemmaKey(raw) || stripAccents(raw);
+}
+
+/** Display lemma for a same-lemma group: prefer a lowercase-initial sibling
+ *  so Morpheus' occasional capitalized variant (Πόλις vs πόλις) is not what
+ *  the collapsed card shows. */
+export function displayLemma(parses: Parse[]): string {
+  for (const p of parses) {
+    if (p.l && p.l[0] === p.l[0].toLowerCase()) return p.l;
+  }
+  return parses[0]?.l || "?";
+}
+
 /** (Re)render one word's parse column per current expansion state. */
 function fillParseCol(col: El, word: string, ctx: RenderCtx): void {
   col.replaceChildren();
@@ -301,7 +319,7 @@ function fillParseCol(col: El, word: string, ctx: RenderCtx): void {
   // are different words spelled alike and get a row each.
   const byLemma = new Map<string, Parse[]>();
   for (const i of order) {
-    const k = stripAccents(parses[i].l);
+    const k = lemmaGroupKey(parses[i].l);
     const arr = byLemma.get(k);
     if (arr) arr.push(parses[i]);
     else byLemma.set(k, [parses[i]]);
@@ -340,7 +358,7 @@ function fillParseCol(col: El, word: string, ctx: RenderCtx): void {
   // The class badge is only worth showing when this column actually splits a
   // lemma across classes — otherwise every row would carry "inf." noise.
   const showClass = lemmaOrder.length > new Set(
-    lemmaOrder.map((g) => stripAccents(g[0].l))).size;
+    lemmaOrder.map((g) => lemmaGroupKey(g[0].l))).size;
   for (const group of lemmaOrder) {
     for (const node of candidateRow(group, ctx, showClass)) {
       col.appendChild(node);
@@ -351,11 +369,25 @@ function fillParseCol(col: El, word: string, ctx: RenderCtx): void {
 /** Gloss line(s) for a lemma. `full` adds the entry's further senses —
  *  the collapsed card stays one short line, the expanded row and the side
  *  panel show the alternatives too. */
+/** One LSJ sense line with its number when LSJ numbers it ("I.2. …"). */
+export function senseLine(sense: GlossSense): string {
+  return sense.n ? `${sense.n}. ${sense.text}` : sense.text;
+}
+
+/** Extra senses beyond the short first gloss (g): numbered when the shard
+ *  ships `senses`, else the legacy `s` list. */
+function extraSenses(g: Gloss): string[] {
+  if (g.senses?.length) return g.senses.slice(1).map(senseLine);
+  return g.s ?? [];
+}
+
 function glossNodes(g: Gloss | undefined, full: boolean): El[] {
   if (!g) return [];
   const out = [el("div", "gloss", g.g)];
-  if (full && g.s?.length) {
-    for (const extra of g.s) out.push(el("div", "gloss gloss-more", extra));
+  if (full) {
+    for (const extra of extraSenses(g)) {
+      out.push(el("div", "gloss gloss-more", extra));
+    }
   }
   return out;
 }
@@ -369,7 +401,7 @@ function candidateRow(group: Parse[], ctx: RenderCtx, showClass = false): El[] {
   const p = group[0];
   const row = el("div", "pcard cand-row");
   const head = el("div", "cand-head");
-  head.appendChild(el("span", "lemma", p.l || "?"));
+  head.appendChild(el("span", "lemma", displayLemma(group)));
   // When the same lemma appears on another row in a different word class,
   // name the class so the two rows are not read as a duplicate.
   if (showClass) {
@@ -390,7 +422,7 @@ function candidateRow(group: Parse[], ctx: RenderCtx, showClass = false): El[] {
   row.appendChild(head);
   const feats = mergeFeatures(group).join(" · ");
   if (feats) row.appendChild(el("div", "feats", feats));
-  row.append(...glossNodes(ctx.gloss.get(stripAccents(p.l)), true));
+  row.append(...glossNodes(glossLookup(ctx.gloss, p.l), true));
   return [row];
 }
 
@@ -398,11 +430,11 @@ function parseCard(group: Parse[], ctx: RenderCtx, col: El): void {
   const p = group[0];
   const card = el("div", "pcard");
   const head = el("div", "cand-head");
-  head.appendChild(el("span", "lemma", p.l || "?"));
+  head.appendChild(el("span", "lemma", displayLemma(group)));
   card.appendChild(head);
   const feats = mergeFeatures(group).join(" · ");
   if (feats) card.appendChild(el("div", "feats", feats));
-  const nodes = glossNodes(ctx.gloss.get(stripAccents(p.l)), false);
+  const nodes = glossNodes(glossLookup(ctx.gloss, p.l), false);
   // Always emit the node so the hide-gloss toggle and the card height stay
   // predictable; only the text is conditional.
   if (nodes.length) card.append(...nodes);
@@ -1491,7 +1523,7 @@ function openPanel(span: El, word: string, ctx: RenderCtx): void {
     // rows below follow the same order as the inline card.
     for (const i of rankParses(parses, stripped, ctx)) {
       const parse = parses[i];
-      const k = stripAccents(parse.l);
+      const k = lemmaGroupKey(parse.l);
       const arr = byLemma.get(k);
       if (arr) arr.push(parse);
       else byLemma.set(k, [parse]);
@@ -1507,7 +1539,7 @@ function openPanel(span: El, word: string, ctx: RenderCtx): void {
       scoreParse(b[0], stripped, ctx) - scoreParse(a[0], stripped, ctx));
     for (const group of classes) {
       const entry = el("div", "entry");
-      entry.appendChild(el("span", "lemma", group[0].l || "?"));
+      entry.appendChild(el("span", "lemma", displayLemma(group)));
       const cls = morphClass(group[0]);
       if (cls === "infinitive" || cls === "participle" || cls === "finite") {
         entry.appendChild(el("span", "morph-class",
@@ -1515,13 +1547,11 @@ function openPanel(span: El, word: string, ctx: RenderCtx): void {
       }
       const feats = mergeFeatures(group).join(" · ");
       if (feats) entry.appendChild(el("span", "feats", feats));
-      const gl = ctx.gloss.get(stripAccents(group[0].l));
+      const gl = glossLookup(ctx.gloss, group[0].l);
       if (gl) {
         entry.appendChild(el("div", "dict-gloss", `${gl.u}: ${gl.g}`));
-        if (gl.s?.length) {
-          for (const extra of gl.s) {
-            entry.appendChild(el("div", "dict-gloss dict-gloss-more", extra));
-          }
+        for (const extra of extraSenses(gl).slice(0, 4)) {
+          entry.appendChild(el("div", "dict-gloss dict-gloss-more", extra));
         }
       }
       body.appendChild(entry);
@@ -1531,7 +1561,7 @@ function openPanel(span: El, word: string, ctx: RenderCtx): void {
   // full dictionary entries for each distinct lemma of this form
   const dictEntries: Gloss[] = [];
   for (const parse of parses) {
-    const gl = ctx.gloss.get(stripAccents(parse.l));
+    const gl = glossLookup(ctx.gloss, parse.l);
     if (gl && !dictEntries.some((d) => d.u === gl.u)) dictEntries.push(gl);
   }
   if (dictEntries.length) {
@@ -1540,10 +1570,8 @@ function openPanel(span: El, word: string, ctx: RenderCtx): void {
       const entry = el("div", "entry");
       entry.appendChild(el("span", "lemma", d.u));
       entry.appendChild(el("div", "dict-gloss", d.g));
-      if (d.s?.length) {
-        for (const extra of d.s) {
-          entry.appendChild(el("div", "dict-gloss dict-gloss-more", extra));
-        }
+      for (const extra of extraSenses(d).slice(0, 4)) {
+        entry.appendChild(el("div", "dict-gloss dict-gloss-more", extra));
       }
       body.appendChild(entry);
     }
@@ -1582,6 +1610,11 @@ function openPanel(span: El, word: string, ctx: RenderCtx): void {
       jump.type = "button";
       jump.addEventListener("click", () => openLexicon(best.l));
       body.appendChild(jump);
+      const ext = el("a", "ext-link", "Open in Logeion ↗") as HTMLAnchorElement;
+      ext.href = `https://logeion.uchicago.edu/${encodeURIComponent(best.l)}`;
+      ext.target = "_blank";
+      ext.rel = "noopener noreferrer";
+      body.appendChild(ext);
     }
   }
 

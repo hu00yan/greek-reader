@@ -26,7 +26,10 @@ under every single word — entirely from static JSON, with no backend.
   and a surface with no prior entry simply keeps Morpheus order.
 - **Click for details** — clicking any word opens a side panel listing *all*
   of its Morpheus analyses plus the full LSJ dictionary entries for each
-  lemma.
+  lemma, with numbered LSJ senses (I, I.2, II…) cleaned of citation debris and
+  an "Open in Logeion" link. Glosses are accent-aware: θυμός "spirit" and
+  θύμος "thyme", θεά "goddess" and θέα "sight" stay distinct entries, with the
+  accent-less key as a fallback for mismatched accentuations.
 - **Paste & Parse** — tokenise and analyse arbitrary Greek text on the fly
   (elision-aware tokenizer; reports how many tokens Morpheus could not
   parse).
@@ -106,7 +109,8 @@ Transitives via Vite: `esbuild` (MIT), `rollup` (MIT), `postcss` (MIT). All perm
 | `fetch_sources.py` | downloads every manifest TEI file into `.cache-corpus/texts/` (one curl per file, retried, size-validated) |
 | `build_corpus.py` | the corpus builder: parses both repos' TEI shapes into units (verse `<l>` lines; prose `<p>` split into ≤60-word chunks), batch-analyses every unique word form corpus-wide with the Morpheus `cruncher` (5k-form stdin chunks, echo-sync), and emits `public/data/catalog.json`, `public/data/texts/<tlg>/<work>-partNN.json` and `public/data/morph/{a–z}.json`. Files that fail parsing twice are logged to `pipeline/ingest-failures.md` and skipped |
 | `build_work.py` | legacy single-work builder (*Iliad* 1 prototype; superseded by `build_corpus.py`) |
-| `build_glosses.py` | extracts headword + first level-1 sense per entry from the LSJ digitisation (`greatscott01–86.xml`, cached in `.cache-lsj/`), converts Beta Code headwords to Unicode, and emits `public/data/gloss/{a–z}.json` |
+| `build_glosses.py` | extracts headword + up to 6 numbered senses (LSJ labels `I`, `I.2`, `II`…) per entry from the LSJ digitisation (`greatscott01–86.xml`, cached in `.cache-lsj/`), scrubs citation debris (`cf.`, `al.`, `(lyr)`, `(Hsch)`…), converts Beta Code headwords to Unicode, and emits `public/data/gloss/{a–z}.json`: stripped-key entries (fallback) plus accent-kept exact keys for homograph groups (θυμός vs θύμος) |
+| `test_glosses.py` | data-contract tests for the shipped gloss index: numbered senses, accent homograph probes (θυμός/θύμος, θεά/θέα), length caps and zero citation debris |
 | `build_priors.py` | downloads AGDT 2.1 (`PerseusDL/treebank_data`, `v2.1/Greek`, cached in `.cache-treebank/`) and emits the per-surface lemma-ranking priors `public/data/priors/{a–z}.json`. Scoring formula, lookup keys (accents kept, elision apostrophes dropped) and tie-breaks are documented in the module docstring |
 | `eval_priors.py` | leave-one-work-out acceptance harness for the priors (`--write` regenerates `pipeline/priors-eval.md`); mirrors the frontend's prose dialect penalty |
 | `test_priors.py` | data-contract tests for the shipped priors against `public/data/morph` + regression probes (θεά, Διός, θυμῷ, τε, εἰ, ἐξ, ἀλλ') |
@@ -127,7 +131,10 @@ public/data/
   catalog.json                    # {"authors":[{name, tlg, works:[…]}]}
   texts/<tlg>/<work>-partNN.json  # {id, author, title, kind, units:[{ref, words}]}
   morph/<letter>.json             # {strippedForm: [{l: lemma, p: pos, f: features, x: extras}]}
-  gloss/<letter>.json             # {strippedLemma: {u: headword, g: LSJ gloss}}
+  gloss/<letter>.json             # {strippedLemma: {u, g, senses:[{n,text}]}}
+                                  #  stripped keys are the accent-less fallback;
+                                  #  accent-kept exact keys exist for homograph
+                                  #  groups (θυμός vs θύμος, θεά vs θέα)
   priors/<letter>.json            # {strippedSurface: [[lemma, score], …]} — lemma
                                   #  ranking for ambiguous surfaces (accents kept;
                                   #  elision apostrophes dropped)

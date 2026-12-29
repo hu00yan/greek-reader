@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lsj_gloss import (  # noqa: E402
     GREEK_RE, clean_gloss, clean_xref, first_clauses, glosses_from_entry,
-    strip_greek, tidy,
+    sense_entries_from_entry, strip_greek, tidy,
 )
 
 CASES: list[tuple[str, str, str]] = [
@@ -126,6 +126,27 @@ ENTRY_CASES: list[tuple[str, str, list[str]]] = [
 ]
 
 
+SENSE_CASES: list[tuple[str, str, list[dict[str, str]]]] = [
+    ("level-1/2/3 senses keep LSJ labels and order",
+     '<sense level="1">headline meaning</sense>'
+     '<sense level="2" n="I">first meaning</sense>'
+     '<sense level="3" n="2">sub meaning</sense>'
+     '<sense level="2" n="II">second meaning</sense>',
+     [{"n": "", "text": "headline meaning"},
+      {"n": "I", "text": "first meaning"},
+      {"n": "I.2", "text": "sub meaning"},
+      {"n": "II", "text": "second meaning"}]),
+    ("citation debris is scrubbed from senses",
+     '<sense level="1">goddess, cf. (lyr), al. (Hsch)</sense>',
+     [{"n": "", "text": "goddess"}]),
+    ("a long single clause is hard-capped",
+     '<sense level="1">' + ("word " * 60) + '</sense>',
+     [{"n": "", "text": ("word " * 60).strip()[:72].rsplit(" ", 1)[0]}]),
+    ("an entry without sense tags yields nothing",
+     '<head>κόρη</head>, <gen>τό</gen>', []),
+]
+
+
 def main() -> int:
     failed = 0
     for name, markup, want in CASES:
@@ -138,6 +159,15 @@ def main() -> int:
 
     for name, markup, want in ENTRY_CASES:
         got = glosses_from_entry(markup)
+        ok = got == want
+        failed += not ok
+        print(f"  {'ok  ' if ok else 'FAIL'} {name}")
+        if not ok:
+            print(f"        got  {got!r}\n        want {want!r}")
+
+    print("\nsense_entries_from_entry (T2 numbered senses)")
+    for name, markup, want in SENSE_CASES:
+        got = sense_entries_from_entry(markup)
         ok = got == want
         failed += not ok
         print(f"  {'ok  ' if ok else 'FAIL'} {name}")

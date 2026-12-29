@@ -191,7 +191,7 @@ export function initPaste(root: HTMLElement, onBack: () => void): void {
       if (newLemmas.length) {
         try {
           const gloss = await loadGloss(newLemmas);
-          for (const g of gloss.values()) ctx.gloss.set(stripAccents(g.u), g);
+          for (const [k, g] of gloss) ctx.gloss.set(k, g);
         } catch {
           // gloss shards failed to load; parse cards still render
         }

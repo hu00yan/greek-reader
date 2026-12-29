@@ -9,15 +9,29 @@ The repo ships greatscott01..86 (01 = front matter); 02..86 are entries
 covering the whole alphabet (02-11 alpha ... ending omega).
 
 Output: public/data/gloss/{a-z}.json
-  {strippedLemma: {"u": lemma, "g": firstSense, "s": [extra senses]}}
+  {
+    "<strippedLemma>": {"u": lemma, "g": short, "senses": [{"n": "I", "text": "..."}]},
+    ...,
+    "<accentKey>": {same shape}      # only for accent-colliding stripped keys
+  }
 
-Gloss text comes from lsj_gloss.glosses_from_entry, which strips LSJ's
-<bibl>/<cit>/<foreign> markup so a gloss is the English sense and not a
-citation slab. "g" stays a plain string for the reader's collapsed card; "s"
-is optional extra senses for the expanded card and the side panel.
+Keys: every stripped lemma (lowercase, accents dropped, final sigma folded)
+maps to its primary entry (fallback lookup). When several LSJ headwords share
+one stripped key (θυμός "spirit" vs θύμος "thyme", θεά "goddess" vs θέα
+"sight"), each variant is ALSO keyed by its accent-kept lemma key
+(NFC lowercase, ς→σ, trailing homonym digit dropped) so the frontend can pick
+the exact homograph first and fall back to the stripped key only on a miss.
+The stripped fallback is the variant with the widest morphology coverage
+(most distinct surface forms in public/data/morph).
+
+Gloss text comes from lsj_gloss.sense_entries_from_entry, which strips LSJ's
+<bibl>/<cit>/<foreign> markup and preserves the LSJ sense numbering (I, I.2,
+II, ...). "g" is the first sense for the collapsed card; "senses" carries up
+to MAX_SENSES numbered senses for the expanded card and side panel.
 """
 from __future__ import annotations
 
+import glob
 import hashlib
 import html
 import json
@@ -25,11 +39,13 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "pipeline"))
 from betacode import from_beta, shard_key, strip_accents  # noqa: E402
-from lsj_gloss import glosses_from_entry  # noqa: E402
+from build_priors import lemma_key  # noqa: E402
+from lsj_gloss import sense_entries_from_entry  # noqa: E402
 
 _EXTRACTOR_FP: str | None = None
 
@@ -42,10 +58,12 @@ def extractor_fingerprint() -> str:
     """
     global _EXTRACTOR_FP
     if _EXTRACTOR_FP is None:
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                            "lsj_gloss.py")
-        with open(path, "rb") as fh:
-            _EXTRACTOR_FP = hashlib.sha256(fh.read()).hexdigest()[:16]
+        h = hashlib.sha256()
+        here = os.path.dirname(os.path.abspath(__file__))
+        for name in ("lsj_gloss.py", "build_glosses.py"):
+            with open(os.path.join(here, name), "rb") as fh:
+                h.update(fh.read())
+        _EXTRACTOR_FP = h.hexdigest()[:16]
     return _EXTRACTOR_FP
 
 CACHE = os.path.join(REPO, ".cache-lsj")
@@ -161,18 +179,15 @@ def extract_file(nn: int) -> tuple[dict[str, dict[str, object]], int] | None:
             continue
         n_entries += 1
         # lsj_gloss reads the whole entry and strips <bibl>/<cit>/<foreign>
-        # markup, so what lands in "g" is the English sense itself rather
-        # than a Greek-citation slab. Extra senses ride along in "s".
-        senses = glosses_from_entry(body)
+        # markup; senses keep the LSJ numbering (I, I.2, II, ...).
+        senses = sense_entries_from_entry(body)
         if not senses:
             continue
-        lk = strip_accents(lemma)
+        # Key by the accent-kept lemma so θυμός and θύμος do NOT collapse.
+        lk = lemma_key(lemma)
         if not lk or lk in entries:
             continue
-        entry: dict[str, object] = {"u": lemma, "g": senses[0]}
-        if len(senses) > 1:
-            entry["s"] = senses[1:]
-        entries[lk] = entry
+        entries[lk] = {"u": lemma, "g": senses[0]["text"], "senses": senses}
     try:
         with open(cache_path, "w", encoding="utf-8") as fh:
             json.dump({"fingerprint": fingerprint, "n_entries": n_entries,
@@ -182,10 +197,30 @@ def extract_file(nn: int) -> tuple[dict[str, dict[str, object]], int] | None:
     return entries, n_entries
 
 
+def morph_lemma_counts() -> Counter:
+    """Distinct surface forms per exact lemma key (morph shards).
+
+    Cheap proxy for corpus prevalence; used only to choose the fallback entry
+    when several accented lemmas share one accent-stripped key."""
+    counts: Counter = Counter()
+    for path in glob.glob(os.path.join(REPO, "public", "data", "morph", "*.json")):
+        with open(path, encoding="utf-8") as fh:
+            shard = json.load(fh)
+        for parses in shard.values():
+            seen: set[str] = set()
+            for p in parses:
+                k = lemma_key(p.get("l") or "")
+                if k and k not in seen:
+                    seen.add(k)
+                    counts[k] += 1
+    return counts
+
+
 def main() -> None:
     os.makedirs(CACHE, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
-    buckets: dict[str, dict[str, dict[str, object]]] = {}
+    # letter -> stripped key -> {exact_key: entry}
+    buckets: dict[str, dict[str, dict[str, dict[str, object]]]] = {}
     n_entries = n_glossed = n_failed_files = 0
 
     for nn in range(2, 87):
@@ -195,25 +230,44 @@ def main() -> None:
             continue
         entries, n_seen = got
         n_entries += n_seen
-        for lk, entry in entries.items():
-            letter = shard_key(entry["u"])
-            if letter is None or lk in buckets.get(letter, {}):
+        for exact, entry in entries.items():
+            stripped = strip_accents(str(entry["u"]))
+            letter = shard_key(stripped)
+            if letter is None or not stripped:
                 continue
-            buckets.setdefault(letter, {})[lk] = entry
-            n_glossed += 1
+            variants = buckets.setdefault(letter, {}).setdefault(stripped, {})
+            if exact not in variants:
+                variants[exact] = entry
         if nn % 20 == 0 or nn == 86:
             print(f"greatscott{nn:02d}: cumulative entries={n_entries} "
-                  f"glossed={n_glossed} letters={len(buckets)}", flush=True)
+                  f"letters={len(buckets)}", flush=True)
 
+    freq = morph_lemma_counts()
     total = 0
-    # Only rewrite a shard when its content actually changed, so an unchanged
-    # run does not churn 14 MB of JSON (and does not invalidate downstream
-    # build steps that watch mtimes).
+    n_colliding = 0
     written = 0
-    for letter, d in sorted(buckets.items()):
+    for letter, groups in sorted(buckets.items()):
+        out: dict[str, dict[str, object]] = {}
+        for stripped, variants in groups.items():
+            if len(variants) == 1:
+                out[stripped] = next(iter(variants.values()))
+                n_glossed += 1
+                continue
+            n_colliding += 1
+            # Fallback (accent-less) entry = widest morphology coverage, then
+            # more senses, then longer gloss, then first LSJ order.
+            primary_key = max(
+                variants,
+                key=lambda k: (freq.get(k, 0), len(variants[k].get("senses", [])),
+                               len(str(variants[k].get("g", "")))),
+            )
+            out[stripped] = variants[primary_key]
+            for exact, entry in variants.items():
+                out[exact] = entry
+            n_glossed += len(variants)
         path = os.path.join(OUT, f"{letter}.json")
-        payload = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
-        total += len(d)
+        payload = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+        total += len(out)
         try:
             with open(path, encoding="utf-8") as fh:
                 if fh.read() == payload:
@@ -223,7 +277,8 @@ def main() -> None:
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(payload)
         written += 1
-    print(f"wrote {len(buckets)} files ({written} changed), {total} lemmas, "
+    print(f"wrote {len(buckets)} files ({written} changed), {total} keys, "
+          f"{n_glossed} lemmas, {n_colliding} accent-collision groups, "
           f"{n_failed_files} failed files")
 
 

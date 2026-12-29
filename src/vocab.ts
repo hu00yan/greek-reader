@@ -3,7 +3,7 @@
 // best current lemma stored as info. Rendering hooks live in render.ts;
 // this module owns storage, stats, bulk-confirm modal, the known-words
 // review panel, and the toolbar controls. All DOM via textContent — never innerHTML.
-import { loadGloss, stripAccents, type Gloss } from "./api";
+import { glossLookup, loadGloss, type Gloss } from "./api";
 import { openLexicon } from "./lexicon";
 
 type El = HTMLElement;
@@ -309,7 +309,7 @@ export function openVocabPanel(): void {
         const rows = listEl.querySelectorAll<HTMLElement>(".vocab-gloss");
         shown.forEach(([, e], i) => {
           const g: Gloss | undefined = e.lemma
-            ? glosses.get(stripAccents(e.lemma)) : undefined;
+            ? glossLookup(glosses, e.lemma) : undefined;
           if (g && rows[i]) rows[i].textContent = g.g;
         });
       }).catch(() => {});
