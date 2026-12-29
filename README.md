@@ -30,6 +30,30 @@ under every single word — entirely from static JSON, with no backend.
   an "Open in Logeion" link. Glosses are accent-aware: θυμός "spirit" and
   θύμος "thyme", θεά "goddess" and θέα "sight" stay distinct entries, with the
   accent-less key as a fallback for mismatched accentuations.
+- **Concordance & term dossier** — the word panel shows exact corpus counts
+  and example lines indexed by lemma (`public/data/concord/`, built by
+  `pipeline/build_concordance.py`), including "In this work ×N" with
+  translation snippets, plus a single-click BYOK usage summary.
+- **Syntax layer** — 13 works carry AGDT 2.1 dependency syntax
+  (`public/data/syntax/`); the Syntax toolbar toggle highlights the clicked
+  word's dependency subtree across lines and the panel shows head/dependents.
+- **Particles** — 36 discourse markers and particles
+  (`public/data/particles.json`) are chipped under lines and explained in the
+  panel with combinations and corpus-verified example references.
+- **Meter metadata** — confident meter sections (`public/data/meters.json`)
+  label refs (e.g. iambic trimeter / lyric) and lyric passages say scansion is
+  not automatic instead of drawing misleading foot pipes.
+- **Work cards** — 22 flagship works carry an "About this work" draft card
+  (`public/data/work-cards/`) with date, occasion, characters, clickable key
+  terms and sources.
+- **Translation comparison** — Iliad and Odyssey ship Butler's public-domain
+  prose translation beside Murray's in the English drawer, with a side-by-side
+  toggle and word-level diff highlighting.
+- **Close-reading notes** — `❖ Notes` on each unit opens a four-tab
+  evidence-grounded drawer (what it says / how it says it / scholars differ /
+  afterlife). Two curated draft passages ship (`public/data/notes/`); other
+  units can generate notes in one BYOK click (`pipeline/build_notes.py`,
+  `pipeline/prompts/close-reading-v1.md`, `pipeline/notes-eval.md`).
 - **Paste & Parse** — tokenise and analyse arbitrary Greek text on the fly
   (elision-aware tokenizer; reports how many tokens Morpheus could not
   parse).
@@ -78,6 +102,9 @@ python3 pipeline/build_glosses.py      # LSJ → public/data/gloss/
 python3 pipeline/build_priors.py       # AGDT 2.1 → public/data/priors/ (.cache-treebank/)
 python3 pipeline/build_translations.py # public-domain EN → public/data/trans/ (.cache-trans/)
 python3 pipeline/build_dicts.py        # Autenrieth Homeric Dict. → public/data/dicts/ (.cache-dicts/)
+python3 pipeline/build_concordance.py  # lemma concordance → public/data/concord/ (29 MB, 2-letter shards)
+python3 pipeline/build_syntax.py       # AGDT XML → public/data/syntax/ (13 aligned works)
+python3 pipeline/build_alt_translations.py # Butler Iliad/Odyssey → public/data/trans/*--butler.json
 npm run build                          # Vite → dist/ (with .gz/.br precompression)
 ```
 
@@ -113,6 +140,10 @@ Transitives via Vite: `esbuild` (MIT), `rollup` (MIT), `postcss` (MIT). All perm
 | `test_glosses.py` | data-contract tests for the shipped gloss index: numbered senses, accent homograph probes (θυμός/θύμος, θεά/θέα), length caps and zero citation debris |
 | `build_priors.py` | downloads AGDT 2.1 (`PerseusDL/treebank_data`, `v2.1/Greek`, cached in `.cache-treebank/`) and emits the per-surface lemma-ranking priors `public/data/priors/{a–z}.json`. Scoring formula, lookup keys (accents kept, elision apostrophes dropped) and tie-breaks are documented in the module docstring |
 | `eval_priors.py` | leave-one-work-out acceptance harness for the priors (`--write` regenerates `pipeline/priors-eval.md`); mirrors the frontend's prose dialect penalty |
+| `build_concordance.py` | indexes all 7.97M corpus tokens by lemma (priors + unambiguous morph fallback); emits `public/data/concord/<xx>.json` with exact per-work counts and capped example lines (29 MB, <32 MB contract checked by `test_concordance.py`) |
+| `build_syntax.py` | parses `.cache-treebank/` AGDT 2.1 XML, matches works by CTS urn, aligns tokens strictly per line to catalog units, and emits `public/data/syntax/<tlg>--<work>.json` (13 works, 30,924 aligned units) |
+| `build_alt_translations.py` | parses Perseus `-eng4` TEI into paragraph-anchored secondary translations (Butler Iliad/Odyssey) and registers `translations[]` in `catalog.json`; `test_translations.py` checks them |
+| `build_notes.py` | validates `public/data/notes/` schema/units/LSJ senses/quoteCheck (`--check`), prints passage bundles (`--bundle`), and can generate a passage via an OpenAI-compatible endpoint (`--generate`); prompt in `pipeline/prompts/close-reading-v1.md`, evaluation in `pipeline/notes-eval.md` |
 | `test_priors.py` | data-contract tests for the shipped priors against `public/data/morph` + regression probes (θεά, Διός, θυμῷ, τε, εἰ, ἐξ, ἀλλ') |
 | `build_dicts.py` | builds the specialised per-author dictionaries under `public/data/dicts/`: walks the Perseus Hopper entry chain for **Autenrieth's Homeric Dictionary** (1891, public domain; Perseus:text:1999.04.0073) with rate-limited, disk-cached, resumable fetching (`.cache-dicts/`), then shards plain-text entries by letter. Slater's *Lexicon to Pindar* was evaluated and **skipped** — De Gruyter, 1969, still in copyright |
 
@@ -131,6 +162,12 @@ public/data/
   catalog.json                    # {"authors":[{name, tlg, works:[…]}]}
   texts/<tlg>/<work>-partNN.json  # {id, author, title, kind, units:[{ref, words}]}
   morph/<letter>.json             # {strippedForm: [{l: lemma, p: pos, f: features, x: extras}]}
+  concord/<xx>.json               # lemma concordance (counts + examples, 2-letter Beta shards)
+  syntax/<tlg>--<work>.json       # AGDT 2.1 aligned tokens per unit (13 works)
+  particles.json                  # 36 particles: functions, combinations, verified refs
+  meters.json                     # confident meter sections per work
+  work-cards/<tlg>--<work>.json   # 22 draft "About this work" cards
+  notes/<tlg>--<work>.json        # curated close-reading note passages
   gloss/<letter>.json             # {strippedLemma: {u, g, senses:[{n,text}]}}
                                   #  stripped keys are the accent-less fallback;
                                   #  accent-kept exact keys exist for homograph
@@ -188,7 +225,8 @@ All code in this repository: **dual MIT OR Apache-2.0 at your choice** (see `LIC
   Local build patches are recorded in
   `third_party/morpheus-patches/0001-local.patch`.
 
-- **Parse-ranking priors (`public/data/priors/`)** — derived from the
+- **Dependency syntax (`public/data/syntax/`)** and **parse-ranking priors
+  (`public/data/priors/`)** — derived from the
   [Ancient Greek Dependency Treebank 2.1](https://github.com/PerseusDL/treebank_data)
   (PerseusDL/treebank_data, Tufts University; CC BY-SA 3.0 US) together with
   frequency counts from the site's own corpus. Generated by

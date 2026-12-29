@@ -112,6 +112,9 @@ function licenseList(): El {
     " (e.g. Murray's Homer 1924, Godley's Hdt. 1920, Crawley's Thuc. 1914, Jebb, Smyth, Fowler); only imprints \u2264 1929 are ingested, public domain, translator/year/license per work.",
   ]));
   ul.appendChild(liWithLinks([
+    "English — comparison translations — Samuel Butler's prose Iliad (1898) and Odyssey (1900), PerseusDL/canonical-greekLit -eng4 editions, public domain; shown beside the primary translations for Iliad and Odyssey.",
+  ]));
+  ul.appendChild(liWithLinks([
     "Code — dual-licensed MIT OR Apache-2.0 at your choice (see ",
     aLink("https://github.com/hu00yan/greek-reader/blob/main/LICENSE", "LICENSE"),
     ", ",
