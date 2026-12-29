@@ -12,6 +12,7 @@ qa-report/
 DEPLOY_URL.txt
 .cache-trans/
 .cache-prosody/
+.cache-treebank/
 .cache-dicts/
 .tmp-review
 public/espeak-ng.wasm

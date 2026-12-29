@@ -1,11 +1,12 @@
 // Shared interlinear rendering: Greek units (verse lines or prose chunks)
 // with per-word parse cards, controls bar, and the click-for-details panel.
-import { loadCatalog, loadGloss, loadMorph, stripAccents,
+import { loadCatalog, loadGloss, loadMorph, loadPriors, stripAccents,
   type Catalog, type Gloss, type Parse, type Unit } from "./api";
 import {
   diffTokens, lemmaCount, mergeFeatures, morphClass, splitByMorphClass,
   MORPH_CLASS_LABEL,
 } from "./parse-merge";
+import { rankParses, scoreParse, type PriorMap } from "./parse-rank";
 export { diffTokens, lemmaCount, mergeFeatures };
 export type { Gloss };
 import { applyClasses, attachChip, isKnown, markKnown, toolbarControls, unmarkKnown } from "./vocab";
@@ -31,9 +32,9 @@ export interface RenderCtx {
   gloss: Map<string, Gloss>;
   /** Accent-stripped forms known to be unanalysable (paste live pass). */
   unknown?: Set<string>;
-  /** lemma -> occurrence count among this work's loaded tokens
-   *  (ranking signal for parse disambiguation). */
-  lemmaFreq?: Map<string, number>;
+  /** Parse-ranking priors (data/priors, pipeline/build_priors.py): stripped
+   *  surface -> [stripped lemma, score] pairs. Absent surface = Morpheus order. */
+  prior: PriorMap;
   /** Author register hint: "prose" enables the dialect penalty in the
    *  parse ranking; anything else is neutral. */
   genre?: string;
@@ -94,58 +95,6 @@ const GENRE_BY_TLG: Record<string, string> = {
 /** Register for a catalog author; "" when neutral. */
 export function genreFor(tlg: string): string {
   return GENRE_BY_TLG[tlg] ?? "";
-}
-
-/** Dialect tokens of a parse (x = dialects space-separated | stemtypes).
- *  Some shipped shard entries omit fields; stay defensive. */
-function dialectTags(p: Parse): string[] {
-  return ((p.x ?? "").split("|")[0] ?? "").split(/\s+/).filter(Boolean);
-}
-
-/** Pure ranking score for one candidate parse.
- *  Corpus frequency dominates (weight 10/log2); dialect flags cost 5. */
-export function scoreParse(
-  p: Parse,
-  lemmaFreq?: Map<string, number>,
-  genre?: string,
-): number {
-  let s = 0;
-  const f = lemmaFreq?.get(stripAccents(p.l ?? "")) ?? 0;
-  s += Math.log2(1 + f) * 10;
-  if (
-    genre === "prose" &&
-    dialectTags(p).some((d) => PROSE_FOREIGN_DIALECTS.has(d))
-  ) {
-    s -= 5;
-  }
-  return s;
-}
-
-/** Indices into `parses`, best-ranked first. Stable tiebreak: original order. */
-export function rankParses(
-  parses: Parse[],
-  lemmaFreq?: Map<string, number>,
-  genre?: string,
-): number[] {
-  return parses
-    .map((p, i) => ({ i, s: scoreParse(p, lemmaFreq, genre) }))
-    .sort((a, b) => b.s - a.s || a.i - b.i)
-    .map((x) => x.i);
-}
-
-/** Add every candidate lemma of every parsed token to ctx.lemmaFreq.
- *  Call once per freshly loaded batch to grow the work-view signal. */
-export function tallyLemmas(ctx: RenderCtx, units: Unit[]): void {
-  if (!ctx.lemmaFreq) ctx.lemmaFreq = new Map();
-  const freq = ctx.lemmaFreq;
-  for (const u of units) {
-    for (const w of u.words) {
-      for (const p of ctx.morph.get(stripAccents(w)) ?? []) {
-        const l = stripAccents(p.l);
-        if (l) freq.set(l, (freq.get(l) ?? 0) + 1);
-      }
-    }
-  }
 }
 
 /* expansion state persists per word-form while one work view is on screen.
@@ -269,9 +218,11 @@ export function mergeCtx(
   ctx: RenderCtx,
   morph: Map<string, Parse[]>,
   gloss: Map<string, Gloss>,
+  prior: PriorMap,
 ): RenderCtx {
   for (const [k, v] of morph) if (!ctx.morph.has(k)) ctx.morph.set(k, v);
   for (const [k, v] of gloss) if (!ctx.gloss.has(k)) ctx.gloss.set(k, v);
+  for (const [k, v] of prior) if (!ctx.prior.has(k)) ctx.prior.set(k, v);
   return ctx;
 }
 
@@ -300,8 +251,11 @@ export async function prepare(units: Unit[], onProgress?: (done: number, total: 
       lemmas.push(...glossKeys(p.l));
     }
   }
-  const gloss = await loadGloss(lemmas, (d, t) => onProgress?.(morphTotal + d, morphTotal + t));
-  return { morph, gloss };
+  const [gloss, prior] = await Promise.all([
+    loadGloss(lemmas, (d, t) => onProgress?.(morphTotal + d, morphTotal + t)),
+    loadPriors(forms),
+  ]);
+  return { morph, gloss, prior };
 }
 
 /** Re-render live parse columns against the current context.
@@ -340,7 +294,7 @@ function fillParseCol(col: El, word: string, ctx: RenderCtx): void {
     return;
   }
 
-  const order = rankParses(parses, ctx.lemmaFreq, ctx.genre);
+  const order = rankParses(parses, key, ctx);
   // Group by LEMMA first, then split each lemma by MORPH CLASS. Same-class
   // parses (the gender/number/case variants Morpheus ships) are one word and
   // merge into a single card; an infinitive and a participle of the same verb
@@ -357,8 +311,8 @@ function fillParseCol(col: El, word: string, ctx: RenderCtx): void {
     for (const part of splitByMorphClass(arr)) groups.push(part);
   }
   // Keep the best-ranked lemma first so the collapsed card still leads.
-  groups.sort((a, b) =>
-    rankParses(a, ctx.lemmaFreq, ctx.genre)[0] - rankParses(b, ctx.lemmaFreq, ctx.genre)[0]);
+  // Every parse in a group shares one lemma, so they share one score.
+  groups.sort((a, b) => scoreParse(b[0], key, ctx) - scoreParse(a[0], key, ctx));
   const lemmaOrder = groups;
 
   // Collapsed is the DEFAULT for every word, whether or not there is more
@@ -1512,7 +1466,7 @@ function openPanel(span: El, word: string, ctx: RenderCtx): void {
     if (isKnown(stripped)) unmarkKnown(stripped);
     else {
       const bestLemma = parses.length
-        ? parses[rankParses(parses)[0]].l
+        ? parses[rankParses(parses, stripped, ctx)[0]].l
         : undefined;
       markKnown(stripped, bestLemma);
     }
@@ -1533,7 +1487,10 @@ function openPanel(span: El, word: string, ctx: RenderCtx): void {
     // like κοινόν yields four rows that are really one analysis. Merge the
     // group's features and show it once.
     const byLemma = new Map<string, Parse[]>();
-    for (const parse of parses) {
+    // Ranked first so each group starts with its best-scoring parse and the
+    // rows below follow the same order as the inline card.
+    for (const i of rankParses(parses, stripped, ctx)) {
+      const parse = parses[i];
       const k = stripAccents(parse.l);
       const arr = byLemma.get(k);
       if (arr) arr.push(parse);
@@ -1545,6 +1502,9 @@ function openPanel(span: El, word: string, ctx: RenderCtx): void {
     for (const group of byLemma.values()) {
       for (const part of splitByMorphClass(group)) classes.push(part);
     }
+    // Same order as the inline card: strongest candidate first.
+    classes.sort((a, b) =>
+      scoreParse(b[0], stripped, ctx) - scoreParse(a[0], stripped, ctx));
     for (const group of classes) {
       const entry = el("div", "entry");
       entry.appendChild(el("span", "lemma", group[0].l || "?"));
@@ -1593,7 +1553,7 @@ function openPanel(span: El, word: string, ctx: RenderCtx): void {
   // Only while reading Homer; lazy letter shards per dictionary; each
   // section hidden when the lemma has no entry there.
   if (parses.length) {
-    const bestForDict = parses[rankParses(parses)[0]];
+    const bestForDict = parses[rankParses(parses, stripped, ctx)[0]];
     const wantWord = word;
     void (async () => {
       if (!(await isHomerActive())) return;
@@ -1616,7 +1576,7 @@ function openPanel(span: El, word: string, ctx: RenderCtx): void {
 
   // deep-link into the lexicon drawer, prefilled with the best lemma
   if (parses.length) {
-    const best = parses[rankParses(parses)[0]];
+    const best = parses[rankParses(parses, stripped, ctx)[0]];
     if (best.l) {
       const jump = el("button", undefined, "Open in Lexicon ↗") as HTMLButtonElement;
       jump.type = "button";

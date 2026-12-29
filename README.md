@@ -15,6 +15,15 @@ under every single word — entirely from static JSON, with no backend.
   beneath it: lemma (italic bold), morphological features, and a grey LSJ
   gloss. Verse units keep per-line rows (`1.1`); prose units flow as
   paragraphs with ref badges (`steph.17a`, `2.3`, `p12`).
+- **Parse ranking** — Morpheus returns every analysis of a surface in its own
+  order; the default card is now the candidate lemma most likely in context.
+  `pipeline/build_priors.py` precomputes, for every ambiguous surface, a
+  ranked lemma list from the Ancient Greek Dependency Treebank 2.1 (477k gold
+  tokens, CC BY-SA 3.0 US) plus corpus frequency counts, shipped as
+  `public/data/priors/{a–z}.json`. Leave-one-work-out top-1 accuracy on the
+  treebank is 95% (90% on ambiguous tokens) against 76% in raw Morpheus order
+  — see `pipeline/priors-eval.md`. Alternative analyses stay one click away,
+  and a surface with no prior entry simply keeps Morpheus order.
 - **Click for details** — clicking any word opens a side panel listing *all*
   of its Morpheus analyses plus the full LSJ dictionary entries for each
   lemma.
@@ -52,6 +61,7 @@ python3 pipeline/make_manifest.py      # inventory sources → manifest.json (.c
 python3 pipeline/fetch_sources.py      # download TEI → .cache-corpus/texts/
 python3 pipeline/build_corpus.py       # parse + Morpheus crunch → public/data/texts/ + morph/
 python3 pipeline/build_glosses.py      # LSJ → public/data/gloss/
+python3 pipeline/build_priors.py       # AGDT 2.1 → public/data/priors/ (.cache-treebank/)
 python3 pipeline/build_translations.py # public-domain EN → public/data/trans/ (.cache-trans/)
 python3 pipeline/build_dicts.py        # Autenrieth Homeric Dict. → public/data/dicts/ (.cache-dicts/)
 npm run build                          # Vite → dist/ (with .gz/.br precompression)
@@ -86,6 +96,9 @@ Transitives via Vite: `esbuild` (MIT), `rollup` (MIT), `postcss` (MIT). All perm
 | `build_corpus.py` | the corpus builder: parses both repos' TEI shapes into units (verse `<l>` lines; prose `<p>` split into ≤60-word chunks), batch-analyses every unique word form corpus-wide with the Morpheus `cruncher` (5k-form stdin chunks, echo-sync), and emits `public/data/catalog.json`, `public/data/texts/<tlg>/<work>-partNN.json` and `public/data/morph/{a–z}.json`. Files that fail parsing twice are logged to `pipeline/ingest-failures.md` and skipped |
 | `build_work.py` | legacy single-work builder (*Iliad* 1 prototype; superseded by `build_corpus.py`) |
 | `build_glosses.py` | extracts headword + first level-1 sense per entry from the LSJ digitisation (`greatscott01–86.xml`, cached in `.cache-lsj/`), converts Beta Code headwords to Unicode, and emits `public/data/gloss/{a–z}.json` |
+| `build_priors.py` | downloads AGDT 2.1 (`PerseusDL/treebank_data`, `v2.1/Greek`, cached in `.cache-treebank/`) and emits the per-surface lemma-ranking priors `public/data/priors/{a–z}.json`. Scoring formula, lookup keys (accents kept, elision apostrophes dropped) and tie-breaks are documented in the module docstring |
+| `eval_priors.py` | leave-one-work-out acceptance harness for the priors (`--write` regenerates `pipeline/priors-eval.md`); mirrors the frontend's prose dialect penalty |
+| `test_priors.py` | data-contract tests for the shipped priors against `public/data/morph` + regression probes (θεά, Διός, θυμῷ, τε, εἰ, ἐξ, ἀλλ') |
 | `build_dicts.py` | builds the specialised per-author dictionaries under `public/data/dicts/`: walks the Perseus Hopper entry chain for **Autenrieth's Homeric Dictionary** (1891, public domain; Perseus:text:1999.04.0073) with rate-limited, disk-cached, resumable fetching (`.cache-dicts/`), then shards plain-text entries by letter. Slater's *Lexicon to Pindar* was evaluated and **skipped** — De Gruyter, 1969, still in copyright |
 
 Shard lookup key = `strip_accents(surface/lemma)`: lowercase, NFD, drop
@@ -104,6 +117,9 @@ public/data/
   texts/<tlg>/<work>-partNN.json  # {id, author, title, kind, units:[{ref, words}]}
   morph/<letter>.json             # {strippedForm: [{l: lemma, p: pos, f: features, x: extras}]}
   gloss/<letter>.json             # {strippedLemma: {u: headword, g: LSJ gloss}}
+  priors/<letter>.json            # {strippedSurface: [[lemma, score], …]} — lemma
+                                  #  ranking for ambiguous surfaces (accents kept;
+                                  #  elision apostrophes dropped)
   dicts/<domain>/<letter>.json    # {strippedLemma: {u: lemma, g: entry text,
                                   #  src: "autenrieth"}} — domain-scoped
                                   #  specialised dictionaries (homer)
@@ -153,6 +169,12 @@ All code in this repository: **dual MIT OR Apache-2.0 at your choice** (see `LIC
   Cite: Gregory Crane (ed.), *The Perseus Digital Library*, Tufts University.
   Local build patches are recorded in
   `third_party/morpheus-patches/0001-local.patch`.
+
+- **Parse-ranking priors (`public/data/priors/`)** — derived from the
+  [Ancient Greek Dependency Treebank 2.1](https://github.com/PerseusDL/treebank_data)
+  (PerseusDL/treebank_data, Tufts University; CC BY-SA 3.0 US) together with
+  frequency counts from the site's own corpus. Generated by
+  `pipeline/build_priors.py`; evaluation in `pipeline/priors-eval.md`.
 
 - **Glosses** — Liddell, H. G., & Scott, R., revised and augmented by Jones,
   H. S., *A Greek–English Lexicon*, 9th ed. Oxford: Clarendon Press, 1940.

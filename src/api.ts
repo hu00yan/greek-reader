@@ -184,6 +184,21 @@ export async function loadMorph(forms: string[], onProgress?: ShardProgress): Pr
   return loadShardMap<never, Parse[]>(stripped, "data/morph", (s) => s, onProgress);
 }
 
+/** Parse-ranking priors (pipeline/build_priors.py), same sharding as morph:
+ *  lookup surface (accent-stripped, elision apostrophes dropped) ->
+ *  [lemma key, integer score] pairs, best first. A missing shard or surface
+ *  simply means "no prior — keep Morpheus order", never an error. */
+export type PriorList = Array<[string, number]>;
+export type PriorMap = Map<string, PriorList>;
+
+export async function loadPriors(forms: string[]): Promise<PriorMap> {
+  // Priors key elided forms without the apostrophe (ἀλλ' -> αλλ), matching
+  // build_priors.surface_key; keep this in sync with parse-rank.priorSurfaceKey.
+  const stripped = Array.from(new Set(forms.map(
+    (f) => stripAccents(f).replace(/['’ʼʻʽ]/g, ""))));
+  return loadShardMap<never, PriorList>(stripped, "data/priors", (s) => s);
+}
+
 /** Dictionary entries for lemma headwords, keyed by accent-stripped lemma.
  *
  *  A numbered homonym (λέγω1) falls back to its bare headword (λέγω) when the

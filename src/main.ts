@@ -2,7 +2,7 @@
 import "./style.css";
 import { loadCatalog, loadPart, type CatalogAuthor, type CatalogWork, type Unit } from "./api";
 import { genreFor, hidePanel, mergeCtx, prepare, refreshParses, renderControls, renderUnits,
-  setProsodyWorkId, tallyLemmas, ensureScansionDOM, alignAllScansions,
+  setProsodyWorkId, ensureScansionDOM, alignAllScansions,
   type RenderCtx } from "./render";
 import { createProsodyToggle, loadProsody } from "./prosody";
 import { closeTranslation, openTranslation } from "./translation";
@@ -136,7 +136,10 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   let busy = false;
   let atEnd = false;
   let kind: "verse" | "prose" = "verse";
-  const ctx: RenderCtx = { morph: new Map(), gloss: new Map(), genre: genreFor(tlg), tlg };
+  const ctx: RenderCtx = {
+    morph: new Map(), gloss: new Map(), prior: new Map(),
+    genre: genreFor(tlg), tlg,
+  };
   let translationWanted = false;
   let translationVersion = 0;
   const totalPages = () => Math.max(1, Math.ceil(work.unitCount / PAGE_SIZE));
@@ -384,8 +387,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
         if (current()) status.textContent = `Loading word analyses… ${done}/${total}`;
       });
       if (!current()) return;
-      mergeCtx(ctx, fresh.morph, fresh.gloss);
-      tallyLemmas(ctx, batch); // grow the work-view frequency signal
+      mergeCtx(ctx, fresh.morph, fresh.gloss, fresh.prior);
       refreshParses(batch.flatMap((u) => u.words));
       if (current()) status.replaceChildren();
     } catch (error) {
@@ -399,8 +401,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
           try {
             const fresh = await prepare(batch);
             if (!current()) return;
-            mergeCtx(ctx, fresh.morph, fresh.gloss);
-            tallyLemmas(ctx, batch);
+            mergeCtx(ctx, fresh.morph, fresh.gloss, fresh.prior);
             refreshParses(batch.flatMap((u) => u.words));
           } catch (e) {
             if (current()) status.textContent = `Still failing: ${e instanceof Error ? e.message : String(e)}`;
