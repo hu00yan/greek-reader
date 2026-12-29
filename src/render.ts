@@ -1887,6 +1887,18 @@ function notesPassageBody(body: El, file: NotesFile, passage: NotesPassage): voi
 async function assembleAutoNotes(unit: Unit, ctx: RenderCtx): Promise<{ file: NotesFile; passage: NotesPassage }> {
   const ref = unit.ref ?? "";
   const workKey = currentConcordWorkKey ?? "";
+  // Stage-1 rendering paints rows before analyses arrive; make sure this
+  // unit's parses/glosses are actually in ctx before assembling evidence.
+  const ready = unit.words.every((w) => {
+    const k = stripAccents(w);
+    return ctx.morph.has(k) || ctx.unknown?.has(k);
+  });
+  if (!ready) {
+    try {
+      const fresh = await prepare([unit]);
+      mergeCtx(ctx, fresh.morph, fresh.gloss, fresh.prior);
+    } catch { /* fall through with available data */ }
+  }
   const words: NotesPassage["words"] = [];
   const seen = new Set<string>();
   const wordBits: string[] = [];
