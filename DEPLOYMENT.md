@@ -108,6 +108,24 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-29 23:43 CST: Pushed the full remaining roadmap (T3–T10) in commits
+  `26385b1` (T5 particles), `14b6d2e` (T6 meters), `c08e1e8` (T7 work cards),
+  `7c7fb5d` (T3 concordance), `70ed002` (T4 AGDT syntax), `2491f22` (T8
+  translation comparison), `52a0ce9` (T9 notes), `f2776bb` (T10 dossier),
+  `7b09b3b` (fixes), `486b44e` (docs); Cloudflare Pages build `success`.
+  Checks run: `npx tsc --noEmit`, unit tests (`parse-rank`, `find-text`), and
+  pipeline tests `test_priors`, `test_glosses`, `test_lsj_gloss`,
+  `test_particles` (36 particles / 71 corpus refs), `test_meters` (10 works),
+  `test_workcards` (22 cards), `test_concordance` (323 shards, 29.1 MB,
+  Antigone δεινός ×13, Iliad 1.1 μῆνις), `test_syntax` (13 works, 30,924
+  aligned units), `test_translations` (Butler Iliad/Odyssey), `build_notes.py
+  --check` (2 passages, quoteCheck pass), `npm run build`. Local + live
+  probes: Antigone work card / iambic trimeter tag / particle chips / Syntax
+  subtree highlight (Ζεύς across lines + dependents) / Notes drawer; parodos
+  1.100 shows lyric (parodos) with no foot pipes and the lyric note; Iliad
+  μῆνις panel shows Term dossier ×118 + In this work ×12 + Murray translation
+  snippet; English drawer Compare translations shows Butler column with
+  word-level diff marks.
 - 2026-12-29 23:02 CST: Pushed commit `5679514` (T2: numbered LSJ senses,
   accent-aware homograph glosses, citation scrub) to `main`; Cloudflare Pages
   Git-integration check `success`, production deployed. Local checks: `npx
