@@ -2004,3 +2004,28 @@ body.tr-compare .tr-unit.tr-has-alt > .tr-alt {
   padding: 5px 10px;
   cursor: pointer;
 }
+
+/* ---- T10 term dossier ---- */
+.dossier-tr {
+  flex-basis: 100%;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.4;
+  margin-top: 2px;
+}
+.dossier-ai-btn {
+  margin-top: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 5px;
+  padding: 4px 9px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.dossier-out {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  margin-top: 6px;
+  white-space: pre-wrap;
+}

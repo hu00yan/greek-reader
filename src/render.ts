@@ -11,6 +11,7 @@ import { particleFor, particleRefHref, type Particle } from "./particles";
 import { isLyricMeter, meterFor } from "./meters";
 import { meterNote } from "./meter-notes";
 import { loadConcordance, type ConcordEntry, type ConcordExample } from "./concordance";
+import { summarizeWordInWork, translationSnippet } from "./dossier";
 import {
   currentSyntax, isSyntaxEnabled, onSyntaxToggle, sentenceUnits,
   syntaxSubtree, syntaxWordInfo,
@@ -1680,18 +1681,43 @@ function concordExampleRow(workKey: string, ex: ConcordExample): El {
   return row;
 }
 
-function concordBlock(lemma: string, entry: ConcordEntry): El {
+function concordBlock(lemma: string, entry: ConcordEntry, ctx: RenderCtx): El {
   const block = el("div", "concord-block");
-  block.appendChild(el("h3", undefined, `Concordance — ${lemma} (corpus ×${entry.total})`));
+  block.appendChild(el("h3", undefined, `Term dossier & concordance — ${lemma} (corpus ×${entry.total})`));
   const wk = currentConcordWorkKey;
+  const inWorkExamples: string[] = [];
   if (wk && entry.works[wk]) {
     const w = entry.works[wk];
     block.appendChild(el("div", "concord-sub", `In this work ×${w.n}`));
     if (w.ex.length) {
-      for (const ex of w.ex.slice(0, 3)) block.appendChild(concordExampleRow(wk, ex));
+      for (const ex of w.ex.slice(0, 3)) {
+        const row = concordExampleRow(wk, ex);
+        block.appendChild(row);
+        inWorkExamples.push(`${ex.ref}: ${ex.ctx.join(" ")}`);
+        void translationSnippet(wk, ex.ref).then((txt) => {
+          if (!txt || !row.isConnected) return;
+          row.appendChild(el("div", "dossier-tr", `“${txt}”`));
+        });
+      }
     } else {
       block.appendChild(el("p", "word-form", "No example line indexed for this work."));
     }
+    // T10: AI usage summary (single click, BYOK, cached per work+lemma)
+    const aiBtn = el("button", "dossier-ai-btn", "AI: usage in this work") as HTMLButtonElement;
+    aiBtn.type = "button";
+    aiBtn.title = "Summarise how this word is used here (single AI call, BYOK)";
+    const out = el("div", "dossier-out");
+    aiBtn.addEventListener("click", () => {
+      aiBtn.disabled = true;
+      out.textContent = "Generating…";
+      const gl = glossLookup(ctx.gloss, lemma);
+      void summarizeWordInWork(wk, lemma, gl?.g ?? "", w.n, inWorkExamples)
+        .then((text) => { out.textContent = text; })
+        .catch((e) => { out.textContent = `AI summary failed: ${(e as Error).message}`; })
+        .finally(() => { aiBtn.disabled = false; });
+    });
+    block.appendChild(aiBtn);
+    block.appendChild(out);
   }
   const others: Array<{ wk: string; ex: ConcordExample }> = [];
   for (const [workKey, w] of Object.entries(entry.works)) {
@@ -2040,7 +2066,7 @@ function openPanel(span: El, word: string, ctx: RenderCtx, unitRef = "", wordIdx
         const blocks: El[] = [];
         for (const { lemma, key } of concordLemmas) {
           const entry = await loadConcordance(lemma, key);
-          if (entry) blocks.push(concordBlock(lemma, entry));
+          if (entry) blocks.push(concordBlock(lemma, entry, ctx));
         }
         if (!panel || panel.classList.contains("hidden")) return;
         if ((body.querySelector("h2")?.textContent ?? "") !== wantWord) return;
