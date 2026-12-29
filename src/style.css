@@ -1794,3 +1794,23 @@ body.vocab-highlight .greek-line .w.vk {
   text-align: left;
 }
 .particle-example:hover { border-color: var(--accent); }
+
+/* ---- T6 meter metadata ---- */
+.meter-tag {
+  font-size: 0.68rem;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 5px;
+  margin-left: 6px;
+  font-style: italic;
+  white-space: nowrap;
+}
+.scansion-note {
+  display: none;
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-style: italic;
+  margin: 2px 0 4px;
+}
+body.show-prosody .scansion-note { display: block; }

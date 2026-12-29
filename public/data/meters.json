@@ -1,0 +1,178 @@
+{
+ "tlg0012--iliad": {
+  "default": "dactylic hexameter",
+  "sections": [
+   {
+    "from": "1",
+    "to": "99999",
+    "meter": "dactylic hexameter"
+   }
+  ]
+ },
+ "tlg0012--odyssey": {
+  "default": "dactylic hexameter",
+  "sections": [
+   {
+    "from": "1",
+    "to": "99999",
+    "meter": "dactylic hexameter"
+   }
+  ]
+ },
+ "tlg0011--antigone": {
+  "sections": [
+   {
+    "from": "1",
+    "to": "99",
+    "meter": "iambic trimeter"
+   },
+   {
+    "from": "100",
+    "to": "154",
+    "meter": "lyric (parodos)"
+   },
+   {
+    "from": "155",
+    "to": "331",
+    "meter": "iambic trimeter"
+   },
+   {
+    "from": "332",
+    "to": "383",
+    "meter": "lyric (choral ode)"
+   },
+   {
+    "from": "384",
+    "to": "581",
+    "meter": "iambic trimeter"
+   },
+   {
+    "from": "582",
+    "to": "625",
+    "meter": "lyric (choral ode)"
+   },
+   {
+    "from": "626",
+    "to": "780",
+    "meter": "iambic trimeter"
+   },
+   {
+    "from": "781",
+    "to": "805",
+    "meter": "lyric (choral ode)"
+   },
+   {
+    "from": "806",
+    "to": "882",
+    "meter": "iambic trimeter"
+   },
+   {
+    "from": "883",
+    "to": "943",
+    "meter": "lyric (kommos)"
+   },
+   {
+    "from": "944",
+    "to": "1114",
+    "meter": "iambic trimeter"
+   },
+   {
+    "from": "1115",
+    "to": "1154",
+    "meter": "lyric (choral ode)"
+   },
+   {
+    "from": "1155",
+    "to": "1353",
+    "meter": "iambic trimeter"
+   }
+  ]
+ },
+ "tlg0011--oedipus-tyrannus": {
+  "sections": [
+   {
+    "from": "1",
+    "to": "150",
+    "meter": "iambic trimeter"
+   },
+   {
+    "from": "151",
+    "to": "215",
+    "meter": "lyric (parodos)"
+   }
+  ]
+ },
+ "tlg0011--ajax": {
+  "sections": [
+   {
+    "from": "1",
+    "to": "133",
+    "meter": "iambic trimeter"
+   },
+   {
+    "from": "134",
+    "to": "200",
+    "meter": "lyric (parodos)"
+   }
+  ]
+ },
+ "tlg0006--medea": {
+  "sections": [
+   {
+    "from": "1",
+    "to": "130",
+    "meter": "iambic trimeter"
+   },
+   {
+    "from": "131",
+    "to": "213",
+    "meter": "lyric (parodos)"
+   }
+  ]
+ },
+ "tlg0085--agamemnon": {
+  "sections": [
+   {
+    "from": "1",
+    "to": "39",
+    "meter": "iambic trimeter"
+   },
+   {
+    "from": "40",
+    "to": "257",
+    "meter": "lyric (parodos)"
+   }
+  ]
+ },
+ "tlg0085--prometheus-bound": {
+  "sections": [
+   {
+    "from": "1",
+    "to": "87",
+    "meter": "iambic trimeter"
+   },
+   {
+    "from": "88",
+    "to": "127",
+    "meter": "lyric (parodos)"
+   }
+  ]
+ },
+ "tlg0006--hippolytus": {
+  "sections": [
+   {
+    "from": "1",
+    "to": "120",
+    "meter": "iambic trimeter"
+   },
+   {
+    "from": "121",
+    "to": "175",
+    "meter": "lyric (parodos)"
+   }
+  ]
+ },
+ "tlg0011--electra": {
+  "sections": []
+ }
+}

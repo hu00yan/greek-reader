@@ -8,6 +8,8 @@ import {
 } from "./parse-merge";
 import { lemmaKey, rankParses, scoreParse, type PriorMap } from "./parse-rank";
 import { particleFor, particleRefHref, type Particle } from "./particles";
+import { isLyricMeter, meterFor } from "./meters";
+import { meterNote } from "./meter-notes";
 export { diffTokens, lemmaCount, mergeFeatures };
 export type { Gloss };
 import { applyClasses, attachChip, isKnown, markKnown, toolbarControls, unmarkKnown } from "./vocab";
@@ -548,9 +550,14 @@ function aiButtonForUnit(unit: Unit): El {
 }
 
 let currentProsodyWorkId: string | null = null;
+let currentMeterKey: string | null = null;
 
 export function setProsodyWorkId(id: string | null): void {
   currentProsodyWorkId = id;
+}
+
+export function setMeterWorkKey(key: string | null): void {
+  currentMeterKey = key;
 }
 
 /** Shipped data refs repeat when an edition chunks one verse into several
@@ -589,6 +596,7 @@ export function renderUnits(
     // unit.ref stays verbatim for translation alignment
     const domRef = unit.domRef ?? (unit.ref ? uniqueDomRef(container, unit.ref) : null);
     if (domRef) row.dataset.ref = domRef; // deep-link / resume target
+    row.dataset.unitRef = unit.ref ?? ""; // verbatim ref for meter lookups
     row.dataset.idx = String(baseIndex + uIdx); // global unit index (chapter sync)
     if (unit.chapter) row.dataset.chapter = unit.chapter;
     // Deterministic header: ref + right-aligned grouped actions (TTS + AI)
@@ -600,6 +608,13 @@ export function renderUnits(
       const refEl = el("span", kind === "verse" ? "ref-label" : "ref-badge", domRef);
       if (kind === "verse") refEl.title = `ref ${domRef}`;
       head.appendChild(refEl);
+    }
+    const meter = kind === "verse" && currentMeterKey
+      ? meterFor(currentMeterKey, unit.ref) : null;
+    if (meter) {
+      const tag = el("span", "meter-tag", meter);
+      tag.title = meterNote(meter);
+      head.appendChild(tag);
     }
     const actions = el("div", "unit-actions");
     actions.appendChild(ttsButtonForUnit(unit, row, `u${baseIndex + uIdx}`, domRef));
@@ -687,13 +702,23 @@ export function renderUnits(
     // via toolbar). Precise rows pin every symbol to its syllable's measured
     // box; approximate rows (≈) group symbols per word in symbol order.
     if (kind === "verse" && currentProsodyWorkId) {
-      const globalIdx = baseIndex + uIdx;
-      const raw = getProsodyRaw(currentProsodyWorkId, unit.ref, globalIdx);
-      if (raw) {
-        const scan = scansionForUnit(greek, unit.words, raw, unit.ref);
-        // visibility controlled by body.show-prosody; alignment deferred to
-        // the prosody-toggle/observer passes (element is display:none now)
-        if (scan) row.appendChild(scan);
+      if (meter && isLyricMeter(meter)) {
+        const note = el("div", "scansion-note meter-note", meterNote(meter));
+        note.dataset.meter = "lyric";
+        row.appendChild(note);
+      } else {
+        const globalIdx = baseIndex + uIdx;
+        const raw = getProsodyRaw(currentProsodyWorkId, unit.ref, globalIdx);
+        if (raw) {
+          const scan = scansionForUnit(greek, unit.words, raw, unit.ref);
+          // visibility controlled by body.show-prosody; alignment deferred to
+          // the prosody-toggle/observer passes (element is display:none now)
+          if (scan) row.appendChild(scan);
+        }
+        if (meter) {
+          const note = el("div", "scansion-note meter-note", meterNote(meter));
+          row.appendChild(note);
+        }
       }
     }
 
@@ -806,7 +831,10 @@ export function ensureScansionDOM(): void {
     const greek = row.querySelector<HTMLElement>(":scope > .greek-line");
     if (!greek) return;
     const ref = row.dataset.ref ?? "";
-    const raw = getProsodyRaw(currentProsodyWorkId!, ref, idx);
+    const unitRef = row.dataset.unitRef || ref;
+    const meter = currentMeterKey ? meterFor(currentMeterKey, unitRef) : null;
+    if (meter && isLyricMeter(meter)) return;
+    const raw = getProsodyRaw(currentProsodyWorkId!, unitRef, idx);
     if (!raw) return;
     const words = Array.from(greek.querySelectorAll<HTMLElement>(":scope > .w"))
       .map((s) => s.textContent ?? "");

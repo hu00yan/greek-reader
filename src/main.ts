@@ -3,11 +3,12 @@ import "./style.css";
 import { loadCatalog, loadPart, type CatalogAuthor, type CatalogWork, type Unit } from "./api";
 import { findMatches, type TextMatch } from "./find-text";
 import { genreFor, hidePanel, mergeCtx, prepare, refreshParses, renderControls, renderUnits,
-  setProsodyWorkId, ensureScansionDOM, alignAllScansions,
+  setProsodyWorkId, setMeterWorkKey, ensureScansionDOM, alignAllScansions,
   type RenderCtx } from "./render";
 import { createProsodyToggle, loadProsody } from "./prosody";
 import { closeTranslation, openTranslation } from "./translation";
 import { loadParticles } from "./particles";
+import { loadMeters } from "./meters";
 import { initDrawerWidth } from "./drawer-resize";
 import { closeLexicon, lexiconButton } from "./lexicon";
 import { initPaste } from "./paste";
@@ -50,6 +51,7 @@ async function go(): Promise<void> {
   closeTranslation();
   closeLexicon();
   setProsodyWorkId(null);
+  setMeterWorkKey(null);
   setUnitContext(null, null);
   document.querySelector(".star-panel")?.remove();
   // Preserve shared chrome before replacing a reader that contains it.
@@ -138,6 +140,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   let busy = false;
   let atEnd = false;
   let kind: "verse" | "prose" = "verse";
+  setMeterWorkKey(`${tlg}--${work.id}`);
   const ctx: RenderCtx = {
     morph: new Map(), gloss: new Map(), prior: new Map(),
     genre: genreFor(tlg), tlg,
@@ -653,7 +656,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     document.removeEventListener("tr-closed", onTrClosed);
     translationVersion++;
   };
-  await loadParticles().catch(() => {});
+  await Promise.all([loadParticles().catch(() => {}), loadMeters().catch(() => {})]);
   await loadNextPage();
   if (!current()) return;
   paintPager();
