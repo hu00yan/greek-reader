@@ -2181,3 +2181,37 @@ body.hide-parses .particle-row { display: none; }
   color: var(--warm);
   font-weight: 600;
 }
+
+/* ---- personal unit notes (Notes drawer → My note) ---- */
+.notes-btn.has-note {
+  color: var(--warm);
+  border-color: var(--warm-border);
+  background: var(--warm-bg);
+}
+.unit-note-text {
+  width: 100%;
+  min-height: 110px;
+  font-family: var(--font-ui);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  padding: 8px;
+  border-radius: var(--radius-m);
+  resize: vertical;
+}
+.unit-note-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.unit-note-save {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.unit-note-save:hover { border-color: var(--accent); color: var(--accent); }
+.unit-note-status { font-size: 0.78rem; color: var(--muted); }

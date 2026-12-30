@@ -108,6 +108,15 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-30 22:20 CST: Pushed home lemma-concordance search + personal
+  unit notes: Greek/Beta queries in the home search now also resolve as a
+  lemma against `public/data/concord/` (accent-folded fallback) and show the
+  corpus-wide total, top works and clickable example lines; the Notes drawer
+  gains a “My note” tab storing private per-line notes in localStorage with
+  a `❖ Notes •` indicator on annotated units and export/import on About.
+  Checks: `npx tsc --noEmit`, 6 unit suites (incl. new unit-notes), `npm run
+  build`, browser probes (`lo/gos` → λόγος lemma concordance ×19,493 with
+  example jumps, note save/indicator/status, About export/import buttons).
 - 2026-12-30 22:12 CST: Pushed overlay/layout + range-translation fix:
   on ≥80rem screens the word-details panel now docks left of the English
   translation instead of covering it (main text squeezed by both); Escape is

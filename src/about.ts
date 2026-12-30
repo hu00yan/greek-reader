@@ -7,6 +7,10 @@ import {
   exportJSON as exportBookmarks,
   importJSON as importBookmarks,
 } from "./bookmarks";
+import {
+  exportJSON as exportUnitNotes,
+  importJSON as importUnitNotes,
+} from "./unit-notes";
 
 type El = HTMLElement;
 const el = (tag: string, cls?: string, text?: string): El => {
@@ -206,9 +210,10 @@ function forkGuide(): El {
 function yourData(): El {
   const wrap = el("div", "about-yourdata");
   wrap.appendChild(p(
-    "Your vocabulary book and bookmarks live only in this browser's " +
-    "localStorage — nothing is uploaded. Export them as JSON to back up or " +
-    "move to another device; importing merges without overwriting.",
+    "Your vocabulary book, bookmarks and personal unit notes live only in " +
+    "this browser's localStorage — nothing is uploaded. Write personal notes " +
+    "in the notes drawer’s “My note” tab on any line. Export them as JSON to " +
+    "back up or move to another device; importing merges without overwriting.",
   ));
   const row = el("p", "yourdata-row");
 
@@ -279,6 +284,12 @@ function yourData(): El {
     exportBookmarks,
   ));
   row.appendChild(mkImport("Import bookmarks…", importBookmarks));
+  row.appendChild(mkDownload(
+    "Export notes",
+    "greek-reader-unit-notes.json",
+    exportUnitNotes,
+  ));
+  row.appendChild(mkImport("Import notes…", importUnitNotes));
   wrap.appendChild(row);
   return wrap;
 }
@@ -356,9 +367,11 @@ export function renderAbout(app: HTMLElement): void {
     "Every parse card carries a hover explanation of its Morpheus codes and " +
     "the toolbar “Grammar ?” button opens the full legend (parts of speech, " +
     "features, dialects, declensions and stems). The Lexicon drawer expands " +
-    "each hit with corpus-wide concordance occurrences. Range-anchored " +
-    "translations (e.g. Clouds, Medea) show one English block labelled with " +
-    "the Greek line range it covers instead of one row per missing line.",
+    "each hit with corpus-wide concordance occurrences, and typing a Greek " +
+    "lemma in the home search shows its corpus concordance count and example " +
+    "lines. Range-anchored translations (e.g. Clouds, Medea) show one " +
+    "English block labelled with the Greek line range it covers instead of " +
+    "one row per missing line.",
   ));
   app.appendChild(yourData());
 

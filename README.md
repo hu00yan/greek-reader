@@ -35,7 +35,8 @@ under every single word — entirely from static JSON, with no backend.
   `pipeline/build_concordance.py`), including "In this work ×N" with
   translation snippets, a treebank-backed "List all in this work" occurrence
   list for the 13 syntax-covered works (each row jumps to its line), plus a
-  single-click BYOK usage summary.
+  single-click BYOK usage summary. Typing a Greek lemma in the home search
+  also looks up its corpus-wide lemma concordance count and example lines.
 - **Syntax layer** — 13 works carry AGDT 2.1 dependency syntax
   (`public/data/syntax/`); the Syntax toolbar toggle highlights the clicked
   word's dependency subtree across lines and the panel shows head/dependents.
@@ -55,7 +56,9 @@ under every single word — entirely from static JSON, with no backend.
   toggle and word-level diff highlighting.
 - **Close-reading notes** — `❖ Notes` on each unit opens a four-tab
   evidence-grounded drawer (what it says / how it says it / scholars differ /
-  afterlife). Two curated draft passages ship (`public/data/notes/`); every
+  afterlife) plus a **My note** tab for private per-line annotations stored
+  in localStorage and exportable/importable from About. Two curated draft
+  passages ship (`public/data/notes/`); every
   other unit gets **auto-assembled local-evidence notes** (ranked lemma +
   verbatim LSJ gloss + AGDT relations + particles/meter + aligned translation)
   with no model call or human review, with optional single-click BYOK prose

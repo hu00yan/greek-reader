@@ -8,6 +8,7 @@ import { lexiconButton } from "./lexicon";
 import { themeControl } from "./theme";
 import { aboutLink } from "./about";
 import { storage } from "./storage";
+import { findConcordance } from "./concordance";
 
 const GUIDE_KEY = "greek-reader.guide.dismissed";
 
@@ -230,6 +231,7 @@ export function renderHome(app: HTMLElement): void {
       : `${nAuthors} authors · ${nWorks} works`;
     void updateTextHits(q);
     void updateGrcHits(input.value);
+    void updateConcordHits(input.value);
   }
 
   let debounce = 0;
@@ -361,12 +363,26 @@ export function renderHome(app: HTMLElement): void {
   }
   let grcIdxPromise: Promise<GrcIndex | null> | null = null;
   let grcToken = 0;
+  let concordToken = 0;
   const grcHits = el("div", "text-hits grc-hits");
   grcHits.hidden = true;
+  const concordHits = el("div", "text-hits concord-hits");
+  concordHits.hidden = true;
   const GRC_RE = /[\u0370-\u03ff\u1f00-\u1fff]/;
   // ascii letters adjacent to betacode diacritic markers (postfix / \ = | : ?
   // or prefix ( ) * capital marker)
   const BETACODE_MARK_RE = /[a-z][/\\=|:?]|[(*][a-z]/i;
+
+  const greekQuery = (rawQ: string): string => {
+    let q = rawQ.trim();
+    if (!q) return "";
+    if (!GRC_RE.test(q)) {
+      // try betacode → unicode when ascii diacritic markers present
+      if (BETACODE_MARK_RE.test(q)) q = fromBeta(q);
+      if (!GRC_RE.test(q)) return "";
+    }
+    return q;
+  };
 
   function ensureGrcIndex(): Promise<GrcIndex | null> {
     if (!grcIdxPromise) {
@@ -377,30 +393,26 @@ export function renderHome(app: HTMLElement): void {
     return grcIdxPromise;
   }
 
+  /** Keep the lemma-concordance block immediately after the surface hits. */
+  function placeGrcHits(): void {
+    app.appendChild(grcHits);
+    if (concordHits.isConnected) app.appendChild(concordHits);
+  }
+
   async function updateGrcHits(rawQ: string): Promise<void> {
     const token = ++grcToken;
-    let q = rawQ.trim();
+    const q = greekQuery(rawQ);
     if (!q) {
       grcHits.hidden = true;
+      grcHits.replaceChildren();
       return;
-    }
-    if (!GRC_RE.test(q)) {
-      // try betacode → unicode when ascii diacritic markers present
-      if (BETACODE_MARK_RE.test(q)) {
-        q = fromBeta(q);
-      }
-      if (!GRC_RE.test(q)) {
-        grcHits.hidden = true;
-        grcHits.replaceChildren();
-        return;
-      }
     }
     // stripAccents folds accents AND final sigma (λόγος → λογοσ)
     const nq = stripAccents(q);
     const idx = await ensureGrcIndex();
     if (token !== grcToken || !current()) return;
     if (!idx) {
-      app.appendChild(grcHits);
+      placeGrcHits();
       grcHits.replaceChildren(
         el("p", "text-hits-note", "Greek text search unavailable."),
       );
@@ -412,7 +424,7 @@ export function renderHome(app: HTMLElement): void {
     if (!hit && nq.endsWith("σ")) hit = idx.e[nq.slice(0, -1)];
     if (!hit) hit = idx.e[`${nq}σ`];
     grcHits.replaceChildren();
-    app.appendChild(grcHits); // keep below the English "In translations" hits
+    placeGrcHits(); // keep below the English "In translations" hits
     if (!hit || !hit[1].length) {
       grcHits.hidden = true;
       return;
@@ -440,5 +452,71 @@ export function renderHome(app: HTMLElement): void {
     }
     grcHits.appendChild(list);
     grcHits.hidden = false;
+  }
+
+  /** Lemma-level corpus lookup: unlike the surface-form Greek search above,
+   *  this resolves the query as a lemma against public/data/concord and shows
+   *  exact counts plus clickable example lines. */
+  async function updateConcordHits(rawQ: string): Promise<void> {
+    const token = ++concordToken;
+    const q = greekQuery(rawQ);
+    if (!q) {
+      concordHits.hidden = true;
+      concordHits.replaceChildren();
+      return;
+    }
+    const found = await findConcordance(q);
+    if (token !== concordToken || !current()) return;
+    concordHits.replaceChildren();
+    if (!found || !found.entry.total) {
+      concordHits.hidden = true;
+      return;
+    }
+    const entry = found.entry;
+    const works = Object.entries(entry.works).sort((a, b) => b[1].n - a[1].n);
+    const label = found.key.replace(/σ$/, "ς");
+    const head = el("h3", "text-hits-head",
+      `Lemma concordance: “${label}” — ×${entry.total.toLocaleString()} ` +
+      `in the corpus`);
+    head.title = "Exact lemma count across the corpus, with clickable example lines";
+    concordHits.appendChild(head);
+    const counts = works.slice(0, 8)
+      .map(([wk, w]) => `${wk.replace("--", " ")} ${w.n}`).join(" · ");
+    if (counts) {
+      concordHits.appendChild(el("p", "concord-counts",
+        `Top works: ${counts}${entry.moreWorks ? " · + more works" : ""}`));
+    }
+    const list = el("div", "text-hits-list");
+    let shown = 0;
+    for (const [wk, w] of works) {
+      const [tlg, id] = wk.split("--");
+      if (!tlg || !id) continue;
+      for (const ex of w.ex.slice(0, 2)) {
+        if (shown >= 8) break;
+        const a = el("a", "text-hit concord-hit") as HTMLAnchorElement;
+        a.href = `#/${tlg}/${id}?ref=${encodeURIComponent(ex.ref)}`;
+        a.appendChild(el("span", "hit-title",
+          catalogTitles.get(`${tlg}--${id}`) ?? catalogTitles.get(id) ?? id));
+        a.appendChild(el("span", "hit-ref", ` ${ex.ref}`));
+        const ctx = el("span", "hit-snippet");
+        ctx.lang = "grc";
+        const k = typeof ex.k === "number" ? ex.k : -1;
+        ex.ctx.forEach((word, idx) => {
+          if (idx) ctx.appendChild(document.createTextNode(" "));
+          if (idx === k) ctx.appendChild(el("strong", "concord-hit", word));
+          else ctx.appendChild(document.createTextNode(word));
+        });
+        a.appendChild(ctx);
+        list.appendChild(a);
+        shown += 1;
+      }
+      if (shown >= 8) break;
+    }
+    if (shown) concordHits.appendChild(list);
+    else concordHits.appendChild(el("p", "text-hits-note",
+      "Counts only — no example lines indexed."));
+    if (grcHits.isConnected) grcHits.after(concordHits);
+    else app.appendChild(concordHits);
+    concordHits.hidden = false;
   }
 }

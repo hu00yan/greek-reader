@@ -4,6 +4,7 @@
 // (same rule as pipeline/build_concordance.py).
 import { fetchJSON, stripAccents } from "./api";
 import { toBeta } from "./betacode";
+import { lemmaKey } from "./parse-rank";
 
 export interface ConcordExample {
   ref: string;
@@ -48,4 +49,22 @@ export async function loadConcordance(lemma: string, key: string): Promise<Conco
   const shard = await loadShard(concordShardKey(key));
   if (!shard) return null;
   return shard[key] ?? null;
+}
+
+/** Typed / unaccented lemma lookup for the home search: exact accent-kept
+ *  key first, then an accent-folded match inside the same shard. */
+export async function findConcordance(
+  lemma: string,
+): Promise<{ key: string; entry: ConcordEntry } | null> {
+  const key = lemmaKey(lemma);
+  if (!key) return null;
+  const shard = await loadShard(concordShardKey(key));
+  if (!shard) return null;
+  const exact = shard[key];
+  if (exact) return { key, entry: exact };
+  const folded = stripAccents(key);
+  for (const k of Object.keys(shard)) {
+    if (stripAccents(k) === folded) return { key: k, entry: shard[k] };
+  }
+  return null;
 }

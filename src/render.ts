@@ -36,6 +36,7 @@ import { storage } from "./storage";
 import { explainCodes, featsTitle } from "./morph-help";
 import { openGrammarHelp } from "./grammar-help";
 import { markLayerClosed, markLayerOpen } from "./overlay-stack";
+import { getNote, hasNote, setNote } from "./unit-notes";
 
 type El = HTMLElement;
 const el = (tag: string, cls?: string, text?: string): El => {
@@ -593,6 +594,13 @@ function notesButtonForUnit(unit: Unit, ctx: RenderCtx): El {
   b.type = "button";
   b.title = "Close-reading notes for this unit";
   b.setAttribute("aria-label", `Notes for ${unit.ref || "unit"}`);
+  const [tlg, wid] = (currentConcordWorkKey ?? "").split("--");
+  const noteRef = unit.domRef || unit.ref || "";
+  if (tlg && wid && noteRef && hasNote(tlg, wid, noteRef)) {
+    b.textContent = "❖ Notes •";
+    b.classList.add("has-note");
+    b.title = "Close-reading notes for this unit (personal note saved)";
+  }
   b.addEventListener("click", (ev) => {
     ev.stopPropagation();
     openNotesPanel(unit, ctx);
@@ -1898,7 +1906,12 @@ function concordBlock(lemma: string, entry: ConcordEntry, ctx: RenderCtx): El {
 }
 
 /** Render the tabs + evidence of a close-reading notes passage into body. */
-function notesPassageBody(body: El, file: NotesFile, passage: NotesPassage): void {
+function notesPassageBody(
+  body: El,
+  file: NotesFile,
+  passage: NotesPassage,
+  noteCtx?: { tlg: string; wid: string; ref: string },
+): void {
   const isAuto = /^(local evidence|auto)/.test(file.model);
   if (isAuto) {
     const badge = el("span", "notes-badge candidate", "Auto-assembled · local evidence");
@@ -1988,6 +2001,53 @@ function notesPassageBody(body: El, file: NotesFile, passage: NotesPassage): voi
       },
     },
   ];
+  if (noteCtx) {
+    panes.push({
+      id: "mine", label: "My note", build: () => {
+        const c = el("div");
+        const noteIntro = el("p", "notes-muted",
+          "Private note for this line — saved only in this browser; export it from About.");
+        const ta = document.createElement("textarea");
+        ta.className = "unit-note-text";
+        ta.rows = 6;
+        ta.placeholder = "Write your own note for this passage…";
+        ta.setAttribute("aria-label", "Personal note for this unit");
+        ta.value = getNote(noteCtx.tlg, noteCtx.wid, noteCtx.ref);
+        const row = el("div", "unit-note-row");
+        const status = el("span", "unit-note-status");
+        const saveBtn = el("button", "unit-note-save", "Save note") as HTMLButtonElement;
+        saveBtn.type = "button";
+        let timer = 0;
+        const commit = (): void => {
+          setNote(noteCtx.tlg, noteCtx.wid, noteCtx.ref, ta.value);
+          const has = hasNote(noteCtx.tlg, noteCtx.wid, noteCtx.ref);
+          status.textContent = has ? "Saved in this browser." : "Note cleared.";
+          const rowEl = document.querySelector<HTMLElement>(
+            `[data-ref="${CSS.escape(noteCtx.ref)}"]`);
+          const btn = rowEl?.querySelector<HTMLElement>(".notes-btn");
+          if (btn) {
+            btn.textContent = has ? "❖ Notes •" : "❖ Notes";
+            btn.classList.toggle("has-note", has);
+            btn.title = has
+              ? "Close-reading notes for this unit (personal note saved)"
+              : "Close-reading notes for this unit";
+          }
+        };
+        ta.addEventListener("input", () => {
+          status.textContent = "Saving…";
+          window.clearTimeout(timer);
+          timer = window.setTimeout(commit, 500);
+        });
+        saveBtn.addEventListener("click", () => {
+          window.clearTimeout(timer);
+          commit();
+        });
+        row.append(saveBtn, status);
+        c.append(noteIntro, ta, row);
+        return c;
+      },
+    });
+  }
   let active = panes[0].id;
   const paint = (): void => {
     panel.replaceChildren();
@@ -2150,9 +2210,13 @@ function openNotesPanel(unit: Unit, ctx: RenderCtx): void {
   body.replaceChildren();
   document.querySelectorAll(".w.active").forEach((n) => n.classList.remove("active"));
   body.appendChild(el("h2", undefined, `Notes — ${unit.ref || "unit"}`));
+  const [noteTlg, noteWid] = (currentConcordWorkKey ?? "").split("--");
+  const noteRef = unit.domRef || unit.ref || "";
+  const noteCtx = noteTlg && noteWid && noteRef
+    ? { tlg: noteTlg, wid: noteWid, ref: noteRef } : undefined;
   const found = noteForUnit(unit.ref ?? "");
   if (found) {
-    notesPassageBody(body, found.file, found.passage);
+    notesPassageBody(body, found.file, found.passage, noteCtx);
   } else {
     const autoHost = el("div", "notes-auto");
     autoHost.appendChild(el("p", "notes-muted", "Assembling notes from local evidence…"));
@@ -2162,7 +2226,7 @@ function openNotesPanel(unit: Unit, ctx: RenderCtx): void {
       if (!panelEl || panelEl.classList.contains("hidden")) return;
       if ((body.querySelector("h2")?.textContent ?? "") !== `Notes — ${wantRef}`) return;
       autoHost.replaceChildren();
-      notesPassageBody(autoHost, file, passage);
+      notesPassageBody(autoHost, file, passage, noteCtx);
       const btn = el("button", "notes-gen-btn", "Generate richer notes (BYOK)") as HTMLButtonElement;
       btn.type = "button";
       btn.title = "Optional single AI call; local-evidence notes above need no model or review.";
@@ -2181,7 +2245,7 @@ function openNotesPanel(unit: Unit, ctx: RenderCtx): void {
             if (!panelEl || panelEl.classList.contains("hidden")) return;
             body.replaceChildren();
             body.appendChild(el("h2", undefined, `Notes — ${wantRef}`));
-            notesPassageBody(body, f2, p2);
+            notesPassageBody(body, f2, p2, noteCtx);
           })
           .catch((e) => {
             btn.disabled = false;
