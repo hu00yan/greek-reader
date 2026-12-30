@@ -137,7 +137,7 @@ Morphology rebuild requires the locally patched Morpheus `cruncher` (see `third_
 
 ### Development method
 
-Pipeline-driven, spec-first: `pipeline/*.py` are the source of truth for corpus + morphology + glosses; `src/` is a thin static reader over the emitted JSON. Changes flow `pipeline → public/data/ → Vite → dist/`. No backend, no mocks — tests (Playwright) run against static files. Forks keep `public/data/` licenses intact and preserve CC BY-SA attribution.
+Pipeline-driven, spec-first: `pipeline/*.py` are the source of truth for corpus + morphology + glosses; `src/` is a thin static reader over the emitted JSON. Changes flow `pipeline → public/data/ → Vite → dist/`. No backend, no mocks — tests (Playwright) run against static files. Forks keep `public/data/` licenses intact and preserve CC BY-SA attribution. Current backlog and handoff notes are kept in `ROADMAP.md`.
 
 ### Dependencies
 
