@@ -118,7 +118,8 @@ export function openSettings(opts: SettingsOptions = {}): void {
     "ai-hint",
     "Examples: https://api.experientiallabs.ai/v1 (gpt-6-astra via EXPLABS_API_KEY) · " +
     "https://api.openai.com/v1 · https://openrouter.ai/api/v1 · " +
-    "https://api.anthropic.com · DeepSeek or a local LM Studio/Ollama URL.",
+    "https://api.anthropic.com · https://api.deepseek.com/v1. " +
+    "HTTPS only; the relay allowlists provider origins.",
   );
   fieldsWrap.insertBefore(
     baseUrlHint, baseUrlInp.closest(".ai-field")!.nextSibling);

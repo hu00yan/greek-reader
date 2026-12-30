@@ -4,7 +4,9 @@
 //   protocol "openai"     → POST {base}/chat/completions   (Bearer)
 //   protocol "anthropic"  → POST {base}/v1/messages        (x-api-key + anthropic-version)
 //   protocol "responses"  → POST {base}/v1/responses       (Bearer, `input` array)
-// and returns the upstream response VERBATIM with permissive CORS.
+// and returns the upstream response VERBATIM. Same-origin only: cross-origin
+// browser requests are refused (no wildcard CORS), so the site's own
+// /api/llm route is the only caller.
 //
 // Security contract (all enforced here, none optional):
 //   S1 https-only baseUrl scheme (http allowed ONLY when the deployment env
@@ -19,8 +21,8 @@
 //   S5 Nothing logged or cached: no console.*, fetch cache:"no-store", and
 //      only computed headers are sent upstream — incoming browser headers
 //      (Cookies included) are never copied to the relayed request.
-//   S6 Responses carry Access-Control-Allow-Origin:* , explicit Content-Type,
-//      and X-Robots-Tag: noindex — scoped to this route only.
+//   S6 Responses carry explicit Content-Type and X-Robots-Tag: noindex —
+//      scoped to this route only; no wildcard CORS headers.
 
 import { readLimited, limitedStream } from "../lib/limits";
 
@@ -59,7 +61,7 @@ const json = (body: unknown, status = 200): Response =>
     },
   });
 
-/** Preflight for browsers sending OPTIONS before POSTing JSON. */
+/** Same-origin POSTs need no preflight; reject OPTIONS explicitly (no CORS). */
 export async function onRequestOptions(): Promise<Response> {
   return new Response(null, { status: 405, headers: { ...CORS_HEADERS, Allow: "POST" } });
 }

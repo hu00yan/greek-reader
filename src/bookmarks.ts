@@ -295,7 +295,8 @@ export function openStarPanel(titles: Map<string, string>): void {
       const li = el("li");
       const a = el("a") as HTMLAnchorElement;
       a.href = `#/${s.tlg}/${s.workId}?ref=${encodeURIComponent(s.ref)}`;
-      a.appendChild(el("span", "hit-title", titles.get(s.workId) ?? s.workId));
+      a.appendChild(el("span", "hit-title",
+        titles.get(`${s.tlg}/${s.workId}`) ?? titles.get(s.workId) ?? s.workId));
       a.appendChild(document.createTextNode(` ${s.ref}`));
       li.appendChild(a);
       const rm = el("button", "star-rm", "✕") as HTMLButtonElement;

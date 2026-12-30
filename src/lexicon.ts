@@ -14,6 +14,7 @@ import { lemmaKey, priorSurfaceKey, type PriorMap } from "./parse-rank";
 import {
   mergeFeatures, morphClass, MORPH_CLASS_LABEL, splitByMorphClass,
 } from "./parse-merge";
+import { loadConcordance, type ConcordExample } from "./concordance";
 
 type El = HTMLElement;
 const el = (tag: string, cls?: string, text?: string): El => {
@@ -441,7 +442,55 @@ function firstBetaLetter(s: string): string {
   return "";
 }
 
+/** Lazy corpus concordance block under an expanded lexicon card. Uses the
+ *  same public/data/concord shards as the reader's term dossier. */
+async function fillLexConcord(host: El, h: LemmaHit): Promise<void> {
+  const key = lemmaKey(h.lemma);
+  if (!key) return;
+  host.replaceChildren(el("p", "lex-hint-empty", "Loading occurrences…"));
+  const entry = await loadConcordance(h.lemma, key);
+  if (!host.isConnected) return;
+  host.replaceChildren();
+  if (!entry || !entry.total) {
+    host.appendChild(el("p", "lex-hint-empty",
+      "No corpus occurrences indexed for this lemma."));
+    return;
+  }
+  host.appendChild(el("div", "concord-sub", `In the corpus ×${entry.total}`));
+  const works = Object.entries(entry.works).sort((a, b) => b[1].n - a[1].n);
+  const counts = works.slice(0, 6)
+    .map(([wk, w]) => `${wk.replace("--", " ")} ${w.n}`).join(" · ");
+  if (counts) host.appendChild(el("p", "concord-counts", `Top works: ${counts}`));
+  const rows: Array<{ wk: string; ex: ConcordExample }> = [];
+  for (const [wk, w] of works) {
+    for (const ex of w.ex.slice(0, 2)) rows.push({ wk, ex });
+  }
+  if (!rows.length) {
+    host.appendChild(el("p", "lex-hint-empty", "Counts only — no example lines indexed."));
+    return;
+  }
+  for (const { wk, ex } of rows.slice(0, 8)) {
+    const [tlg, id] = wk.split("--");
+    const a = el("a", "concord-row lex-concord-row") as HTMLAnchorElement;
+    a.href = tlg && id ? `#/${tlg}/${id}?ref=${encodeURIComponent(ex.ref)}` : "#/";
+    a.title = `Open ${wk.replace("--", " ")} ${ex.ref}`;
+    a.appendChild(el("span", "concord-ref", ex.ref));
+    const ctx = el("span", "concord-ctx");
+    ctx.lang = "grc";
+    const k = typeof ex.k === "number" ? ex.k : -1;
+    ex.ctx.forEach((w, i) => {
+      if (i) ctx.appendChild(document.createTextNode(" "));
+      if (i === k) ctx.appendChild(el("strong", "concord-hit", w));
+      else ctx.appendChild(document.createTextNode(w));
+    });
+    a.appendChild(ctx);
+    a.addEventListener("click", () => closeLexicon());
+    host.appendChild(a);
+  }
+}
+
 function hitCard(h: LemmaHit): El {
+  const item = el("div", "lex-item");
   const card = el("button", "lex-card") as HTMLButtonElement;
   card.type = "button";
   card.appendChild(el("span", "lex-src",
@@ -462,9 +511,7 @@ function hitCard(h: LemmaHit): El {
   // one row per lemma AND morph class (gender/number/case variants merge).
   const detail = el("div", "lex-detail");
   detail.hidden = true;
-  let hasDetail = false;
   if (h.parses.length) {
-    hasDetail = true;
     for (const part of splitByMorphClass(h.parses)) {
       const row = el("div", "lex-parse");
       const cls = morphClass(part[0]);
@@ -479,24 +526,33 @@ function hitCard(h: LemmaHit): El {
   const extras: string[] = h.gloss?.senses?.length
     ? h.gloss.senses.slice(1).map((x: GlossSense) => x.n ? `${x.n}. ${x.text}` : x.text)
     : (h.gloss?.s ?? []);
-  if (extras.length) {
-    hasDetail = true;
-    for (const extra of extras) {
-      detail.appendChild(el("div", "gloss gloss-more", extra));
+  for (const extra of extras) {
+    detail.appendChild(el("div", "gloss gloss-more", extra));
+  }
+  card.appendChild(detail);
+  card.setAttribute("aria-expanded", "false");
+  card.title = "Show all analyses, senses and corpus occurrences";
+
+  // Corpus occurrences sit below the button (not inside it) so the example
+  // links are real anchors and keyboard-accessible.
+  const concord = el("div", "lex-concord");
+  concord.hidden = true;
+  let concordLoaded = false;
+  card.addEventListener("click", () => {
+    const open = detail.hidden;
+    detail.hidden = !open;
+    concord.hidden = !open;
+    card.setAttribute("aria-expanded", String(open));
+    card.title = open
+      ? "Hide analyses, senses and corpus occurrences"
+      : "Show all analyses, senses and corpus occurrences";
+    if (open && !concordLoaded) {
+      concordLoaded = true;
+      void fillLexConcord(concord, h);
     }
-  }
-  if (hasDetail) {
-    card.appendChild(detail);
-    card.setAttribute("aria-expanded", "false");
-    card.title = "Show all analyses and senses";
-    card.addEventListener("click", () => {
-      const open = detail.hidden;
-      detail.hidden = !open;
-      card.setAttribute("aria-expanded", String(open));
-      card.title = open ? "Hide analyses and senses" : "Show all analyses and senses";
-    });
-  }
-  return card;
+  });
+  item.append(card, concord);
+  return item;
 }
 
 /* ---------------- keyboard navigation ---------------- */

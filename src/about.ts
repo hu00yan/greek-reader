@@ -343,9 +343,18 @@ export function renderAbout(app: HTMLElement): void {
   app.appendChild(p(
     "Reading features: click any word and use “Mark known ✓” to dim words " +
     "you know, switch the toolbar Vocab toggle to highlight what is left, " +
-    "open “Known list” to review those words, star lines to bookmark them, " +
-    "search the whole work with the toolbar Find box, and share ?ref= deep " +
-    "links to exact verses.",
+    "open “Known list” to review or filter those words, star lines to " +
+    "bookmark them, search the whole work with the toolbar Find box, jump " +
+    "straight to a citation with “Go to ref…”, and share ?ref= deep links " +
+    "to exact verses. “Hide parses”, “Hide glosses” and the A−/A+ text size " +
+    "are remembered in this browser; 🔊 Hear word in the word panel and the " +
+    "toolbar speed selector cover slow/fast listening.",
+  ));
+  app.appendChild(p(
+    "Every parse card carries a hover explanation of its Morpheus codes and " +
+    "the toolbar “Grammar ?” button opens the full legend (parts of speech, " +
+    "features, dialects, declensions and stems). The Lexicon drawer expands " +
+    "each hit with corpus-wide concordance occurrences.",
   ));
   app.appendChild(yourData());
 

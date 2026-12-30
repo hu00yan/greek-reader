@@ -28,10 +28,13 @@ import { copyLinkButtonFor, openStarPanel, starButtonFor } from "./bookmarks";
 import { fetchHomerEntries, HOMER_DICTS, isHomerActive, openLexicon,
   lexiconButton } from "./lexicon";
 import { themeControl } from "./theme";
-import { speakGreek, stopTTS, pauseTTS, resumeTTS, speakQueue, onTTSStatus, getTTSStatus, isUnitActive, stopUnit } from "./tts";
+import { speakGreek, stopTTS, pauseTTS, resumeTTS, speakQueue, onTTSStatus, getTTSStatus, isUnitActive, stopUnit, getTtsRate, setTtsRate, TTS_RATES } from "./tts";
 import {
   getProsodyRaw, isProsodyEnabled, scansionForUnit, onProsodyToggle,
 } from "./prosody";
+import { storage } from "./storage";
+import { explainCodes, featsTitle } from "./morph-help";
+import { openGrammarHelp } from "./grammar-help";
 
 type El = HTMLElement;
 const el = (tag: string, cls?: string, text?: string): El => {
@@ -56,6 +59,22 @@ export interface RenderCtx {
    *  dialogue works — undefined (e.g. paste view) means never color. */
   tlg?: string;
 }
+
+/* ---------------- persisted reader preferences ---------------- */
+
+const PREF_HIDE_GLOSS = "greek-reader.prefs.hide-gloss";
+const PREF_HIDE_PARSES = "greek-reader.prefs.hide-parses";
+const PREF_GREEK_SIZE = "greek-reader.prefs.greek-size";
+
+function applyStoredPrefs(): void {
+  if (storage.getItem(PREF_HIDE_GLOSS) === "1") document.body.classList.add("hide-gloss");
+  if (storage.getItem(PREF_HIDE_PARSES) === "1") document.body.classList.add("hide-parses");
+  const size = parseFloat(storage.getItem(PREF_GREEK_SIZE) ?? "");
+  if (Number.isFinite(size) && size >= 0.9 && size <= 2.4) {
+    document.documentElement.style.setProperty("--greek-size", `${size.toFixed(2)}rem`);
+  }
+}
+applyStoredPrefs();
 
 /* ---------------- parse ranking ---------------- */
 
@@ -435,7 +454,11 @@ function candidateRow(group: Parse[], ctx: RenderCtx, showClass = false): El[] {
   }
   row.appendChild(head);
   const feats = mergeFeatures(group).join(" · ");
-  if (feats) row.appendChild(el("div", "feats", feats));
+  if (feats) {
+    const featsEl = el("div", "feats", feats);
+    featsEl.title = featsTitle(feats);
+    row.appendChild(featsEl);
+  }
   row.append(...glossNodes(glossLookup(ctx.gloss, p.l), true));
   return [row];
 }
@@ -468,7 +491,11 @@ function parseCard(group: Parse[], ctx: RenderCtx, col: El): void {
   head.appendChild(el("span", "lemma", displayLemma(group)));
   card.appendChild(head);
   const feats = mergeFeatures(group).join(" · ");
-  if (feats) card.appendChild(el("div", "feats", feats));
+  if (feats) {
+    const featsEl = el("div", "feats", feats);
+    featsEl.title = featsTitle(feats);
+    card.appendChild(featsEl);
+  }
   const nodes = glossNodes(glossLookup(ctx.gloss, p.l), false);
   // Always emit the node so the hide-gloss toggle and the card height stay
   // predictable; only the text is conditional.
@@ -1374,9 +1401,30 @@ export function renderControls(crumbsText: string, onBack: () => void): Controls
   tog.addEventListener("click", () => {
     showGloss = !showGloss;
     document.body.classList.toggle("hide-gloss", !showGloss);
+    storage.setItem(PREF_HIDE_GLOSS, showGloss ? "0" : "1");
     paintGloss();
   });
   bar.appendChild(tog);
+
+  // Parse-card visibility (reading mode): hiding the parse row leaves just
+  // the Greek + translation, and the choice persists across reloads.
+  let showParses = !document.body.classList.contains("hide-parses");
+  const parseTog = el("button", undefined, showParses ? "Hide parses" : "Show parses") as HTMLButtonElement;
+  parseTog.type = "button";
+  parseTog.title = "Show or hide the parse cards under every word";
+  const paintParse = (): void => {
+    parseTog.textContent = showParses ? "Hide parses" : "Show parses";
+    parseTog.setAttribute("aria-pressed", String(showParses));
+  };
+  parseTog.setAttribute("aria-pressed", String(showParses));
+  parseTog.addEventListener("click", () => {
+    showParses = !showParses;
+    document.body.classList.toggle("hide-parses", !showParses);
+    storage.setItem(PREF_HIDE_PARSES, showParses ? "0" : "1");
+    paintParse();
+    onReflowResize();
+  });
+  bar.appendChild(parseTog);
 
   // Expand/collapse: ONE stateful button, not two. Two separate buttons can
   // never show which state you are in, so pressing either looked like a no-op
@@ -1412,7 +1460,11 @@ export function renderControls(crumbsText: string, onBack: () => void): Controls
   const starTitles = new Map<string, string>();
   loadCatalog().then((catalog) => {
     for (const author of catalog.authors) {
-      for (const w of author.works) starTitles.set(w.id, w.title);
+      for (const w of author.works) {
+        starTitles.set(`${author.tlg}/${w.id}`, w.title);
+        starTitles.set(`${author.tlg}--${w.id}`, w.title);
+        if (!starTitles.has(w.id)) starTitles.set(w.id, w.title);
+      }
     }
     // bilingual header upgrade (no-op when the work has no titleZh)
     upgradeCrumbs(bar.querySelector<HTMLElement>(".crumbs")!, catalog);
@@ -1504,17 +1556,31 @@ export function renderControls(crumbsText: string, onBack: () => void): Controls
   bar.appendChild(ttsToggle);
   bar.appendChild(ttsStatus);
 
+  // TTS speed: espeak-ng -s scales around 175 wpm; persisted across reloads.
+  const rateSel = el("select", "tts-rate") as HTMLSelectElement;
+  rateSel.title = "Speech speed";
+  rateSel.setAttribute("aria-label", "Speech speed");
+  for (const r of TTS_RATES) {
+    const opt = document.createElement("option");
+    opt.value = String(r.value);
+    opt.textContent = r.label;
+    rateSel.appendChild(opt);
+  }
+  rateSel.value = String(getTtsRate());
+  rateSel.addEventListener("change", () => setTtsRate(Number(rateSel.value)));
+  bar.appendChild(rateSel);
+
   bar.appendChild(lexiconButton());
 
   const greekSize = () =>
     parseFloat(
       getComputedStyle(document.documentElement).getPropertyValue("--greek-size"),
     ) || 1.35;
-  const setGreekSize = (rem: number) =>
-    document.documentElement.style.setProperty(
-      "--greek-size",
-      `${Math.min(2.4, Math.max(0.9, rem)).toFixed(2)}rem`,
-    );
+  const setGreekSize = (rem: number) => {
+    const clamped = Math.min(2.4, Math.max(0.9, rem));
+    document.documentElement.style.setProperty("--greek-size", `${clamped.toFixed(2)}rem`);
+    storage.setItem(PREF_GREEK_SIZE, clamped.toFixed(2));
+  };
   const minus = el("button", undefined, "A−");
   minus.addEventListener("click", () => {
     setGreekSize(greekSize() - 0.15);
@@ -1527,6 +1593,13 @@ export function renderControls(crumbsText: string, onBack: () => void): Controls
   });
   bar.appendChild(minus);
   bar.appendChild(plus);
+
+  const codesBtn = el("button", "code-help-btn", "Grammar ?") as HTMLButtonElement;
+  codesBtn.type = "button";
+  codesBtn.title = "Explain the grammar abbreviations under each word";
+  codesBtn.setAttribute("aria-label", "Grammar codes help");
+  codesBtn.addEventListener("click", () => openGrammarHelp());
+  bar.appendChild(codesBtn);
 
   bar.appendChild(themeControl());
 
@@ -1733,9 +1806,15 @@ function concordBlock(lemma: string, entry: ConcordEntry, ctx: RenderCtx): El {
       block.appendChild(el("p", "word-form", "No example line indexed for this work."));
     }
     if (synOcc.length) {
-      const occBtn = el("button", "dossier-occ-btn",
-        `List all in this work (treebank): ×${synOcc.length}`) as HTMLButtonElement;
+      const partial = !!concW && synOcc.length < concW.n;
+      const occIdle = partial
+        ? `List treebank-aligned occurrences: ×${synOcc.length} of ${concW!.n}`
+        : `List all in this work (treebank): ×${synOcc.length}`;
+      const occBtn = el("button", "dossier-occ-btn", occIdle) as HTMLButtonElement;
       occBtn.type = "button";
+      if (partial) {
+        occBtn.title = "AGDT aligns only part of this work; the unaligned lines are not in this list";
+      }
       const list = el("div", "dossier-occ-list hidden");
       let built = false;
       occBtn.addEventListener("click", () => {
@@ -1762,8 +1841,12 @@ function concordBlock(lemma: string, entry: ConcordEntry, ctx: RenderCtx): El {
         const show = list.classList.contains("hidden");
         list.classList.toggle("hidden", !show);
         occBtn.textContent = show
-          ? `Hide occurrences (×${synOcc.length})`
-          : `List all in this work (treebank): ×${synOcc.length}`;
+          ? (partial
+            ? `List treebank-aligned occurrences: ×${synOcc.length} of ${concW!.n}`
+            : `List all in this work (treebank): ×${synOcc.length}`)
+          : (partial
+            ? `Hide occurrences (×${synOcc.length} of ${concW!.n})`
+            : `Hide occurrences (×${synOcc.length})`);
       });
       block.appendChild(occBtn);
       block.appendChild(list);
@@ -2155,6 +2238,29 @@ function openPanel(span: El, word: string, ctx: RenderCtx, unitRef = "", wordIdx
   });
   paintV();
   vrow.appendChild(vbtn);
+
+  // Per-word pronunciation (the reader already has per-line TTS; a single
+  // word needs its own button for checking an unfamiliar form on its own).
+  const hearBtn = el("button", "panel-hear-btn", "🔊 Hear word") as HTMLButtonElement;
+  hearBtn.type = "button";
+  hearBtn.title = "Hear this word (espeak-ng grc, reconstructed)";
+  hearBtn.setAttribute("aria-label", `Hear ${word}`);
+  const wordToken = `word:${stripped}`;
+  hearBtn.addEventListener("click", () => {
+    if (isUnitActive(wordToken)) {
+      stopUnit(wordToken);
+      hearBtn.textContent = "🔊 Hear word";
+      return;
+    }
+    stopTTS();
+    hearBtn.textContent = "⏹ Stop";
+    void speakGreek(word, wordToken)
+      .catch(() => { /* TTS error is reported through the global status bus */ })
+      .finally(() => {
+        if (hearBtn.isConnected) hearBtn.textContent = "🔊 Hear word";
+      });
+  });
+  vrow.appendChild(hearBtn);
   body.appendChild(vrow);
 
   const particle = particleFor(word);
@@ -2190,6 +2296,17 @@ function openPanel(span: El, word: string, ctx: RenderCtx, unitRef = "", wordIdx
     body.appendChild(
       el("p", "word-form", `${parses.length} analysis${parses.length > 1 ? "es" : ""}`),
     );
+    const help = el("button", "code-help-link", "What do these codes mean?") as HTMLButtonElement;
+    help.type = "button";
+    help.addEventListener("click", () => {
+      const now = parses
+        .slice(0, 2)
+        .map((parse) => explainCodes([parse.p, parse.f, parse.x].filter(Boolean).join(" ")))
+        .filter(Boolean)
+        .join(" | ");
+      openGrammarHelp(now);
+    });
+    body.appendChild(help);
     // Group by lemma: Morpheus ships one parse per gender/number, so a word
     // like κοινόν yields four rows that are really one analysis. Merge the
     // group's features and show it once.
@@ -2221,7 +2338,13 @@ function openPanel(span: El, word: string, ctx: RenderCtx, unitRef = "", wordIdx
           MORPH_CLASS_LABEL[cls]));
       }
       const feats = mergeFeatures(group).join(" · ");
-      if (feats) entry.appendChild(el("span", "feats", feats));
+      if (feats) {
+        const featsEl = el("span", "feats", feats);
+        featsEl.title = featsTitle(feats);
+        entry.appendChild(featsEl);
+        const explanation = explainCodes(feats);
+        if (explanation) entry.appendChild(el("div", "feats-explain", explanation));
+      }
       const gl = glossLookup(ctx.gloss, group[0].l);
       if (gl) {
         entry.appendChild(el("div", "dict-gloss", `${gl.u}: ${gl.g}`));

@@ -108,6 +108,25 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-30 21:30 CST: Pushed reading-aid + paging batch (single commit):
+  persisted reader preferences + “Hide parses” text-only mode; Morpheus
+  grammar-code explanations (hover titles, panel plain-English line, Grammar ?
+  legend modal); per-word 🔊 Hear word + persisted TTS speed 0.7×/1×/1.3×;
+  Lexicon drawer expands to corpus concordance occurrences; “Go to ref…”
+  pager input and far `?ref=` deep links now open directly at the target page
+  window (previously refs past ~1200 units failed the 40-page jump cap; e.g.
+  Iliad 24.1 now loads Page 496 with 30 units in the DOM); Known-list filter;
+  duplicate-slug bookmark title fix; treebank occurrence count now says
+  “×N of M” when AGDT covers only part of a work; stale /api/llm CORS comments
+  cleaned; committed `tools/verify_morph.py` and
+  `scripts/test-experiential-astra.mjs`; `.cache-*` symlinks gitignored and
+  local `shoot-ui-align.mjs` moved to `.qa-tools/`. Checks: `npx tsc
+  --noEmit`, 4 unit suites (find-text, merge-features, morph-help, parse-rank),
+  `npm run build`, browser probes (Iliad 24.1 windowed deep link + Prev/Next +
+  page jump, Ion page-8 accumulation 216 units, word TTS synthesis, lexicon
+  concordance, grammar modal, prefs/rate persistence across reload);
+  Cloudflare Pages Git integration confirmed serving the latest bundle, push
+  triggers the production build.
 - 2026-12-30 00:28 CST: Pushed `b293d18` (T10 complete): word panel now offers
   a treebank-backed "List all in this work" occurrence list for the 13
   syntax-covered works (every occurrence line with dependency label; clicking

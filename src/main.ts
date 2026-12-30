@@ -128,9 +128,15 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   const jump = node("input");
   jump.type = "number"; jump.min = "1";
   jump.setAttribute("aria-label", "Jump to page");
+  const refJump = node("input", "ref-jump") as HTMLInputElement;
+  refJump.type = "text";
+  refJump.placeholder = "Go to ref…";
+  refJump.setAttribute("aria-label", "Jump to a reference (e.g. 1.24)");
+  refJump.autocomplete = "off";
+  refJump.spellcheck = false;
   const group = node("span", "pager-group");
   group.append(prev, jump, next);
-  pager.append(info, group);
+  pager.append(info, group, refJump);
   const workCardSlot = node("div", "work-card-slot");
   app.replaceChildren(controls.root, heading, help, workCardSlot, body, status, pager);
   void loadWorkCard(tlg, work.id).then((card) => {
@@ -145,8 +151,9 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   const chCounts = new Map<string, number>(); // chapter key -> units known
   const usedRefs = new Set<string>();
   let partIndex = 0;
-  let rendered = 0; // units painted into body
+  let rendered = 0; // exclusive end of loaded units; DOM shows the current window
   let pageRows: Array<{ children: number; units: number }> = []; // per rendered page
+  let pageOffset = 0; // complete pages before the first painted page (deep-link jump)
   let busy = false;
   let atEnd = false;
   let kind: "verse" | "prose" = "verse";
@@ -160,10 +167,16 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   let translationWanted = false;
   let translationVersion = 0;
   const totalPages = () => Math.max(1, Math.ceil(work.unitCount / PAGE_SIZE));
+  /** Absolute 1-based page number currently at the bottom of the painted
+   *  window. For normal reading pageOffset is 0, so this is pageRows.length;
+   *  a far ?ref= deep link paints only its own page window and sets offset. */
+  const currentPage = () => pageOffset + pageRows.length;
+  const windowStartUnit = () => pageOffset * PAGE_SIZE;
   jump.max = String(totalPages());
   const paintPager = () => {
-    const shown = pageRows.length;
-    const start = shown ? rendered - pageRows[shown - 1].units + 1 : 0;
+    const shown = currentPage();
+    const start = pageRows.length
+      ? rendered - pageRows[pageRows.length - 1].units + 1 : 0;
     info.textContent = busy ? "Loading page…"
       : `Units ${start.toLocaleString()}–${rendered.toLocaleString()} of ` +
         `${work.unitCount.toLocaleString()} · Page ${shown} of ${totalPages()}`;
@@ -177,7 +190,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   const trBtn = node("button", "tr-toggle", "English ▭");
   trBtn.setAttribute("aria-pressed", "false");
   trBtn.title = "Toggle the English translation drawer";
-  const renderedUnits = (): Unit[] => units.slice(0, rendered);
+  const renderedUnits = (): Unit[] => units.slice(windowStartUnit(), rendered);
   const refreshTranslation = async () => {
     const token = ++translationVersion;
     if (!translationWanted) return;
@@ -258,11 +271,16 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     const row = body.querySelector<HTMLElement>(`[data-idx="${m.unit}"]`);
     clearFindMarks();
     if (!row) {
-      // unit is beyond the rendered pages: page forward to it, then land.
+      // The hit may be outside the painted window: page forward to it, or
+      // reopen at its unit when it lies before a deep-linked window.
       const targetPage = Math.floor(m.unit / PAGE_SIZE) + 1;
-      // direct page jump for far hits; the loop in turnPage paints progress.
-      if (targetPage > pageRows.length) {
-        await turnPage(targetPage - pageRows.length);
+      if (targetPage <= pageOffset) {
+        const u = units[m.unit];
+        if (u) location.hash = `#/${tlg}/${work.id}?ref=${encodeURIComponent(u.domRef ?? u.ref)}`;
+        return;
+      }
+      if (targetPage > currentPage()) {
+        await turnPage(targetPage - currentPage());
       }
       if (!current()) return;
     }
@@ -447,8 +465,14 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
       row.classList.add("ref-flash");
       window.setTimeout(() => row.classList.remove("ref-flash"), 2400);
     };
-    if (target <= pageRows.length) land();
-    else void turnPage(target - pageRows.length).then(() => land());
+    if (target <= pageOffset) {
+      const u = units[start];
+      if (u?.domRef) {
+        location.hash = `#/${tlg}/${work.id}?ref=${encodeURIComponent(u.domRef)}`;
+      }
+      return;
+    }
+    void goToPage(target).then(() => land());
   };
   // Fetch remaining parts quietly so the menu covers the whole work.
   // Single-part works (733/755) already hold everything after page 1.
@@ -592,41 +616,90 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     rendered -= page.units;
     if (translationWanted) void refreshTranslation();
   };
+  /** Navigate to an absolute page, using a fresh deep-link window when the
+   *  target lies far beyond (or before) the painted window. */
+  const goToPage = async (target: number): Promise<void> => {
+    if (busy || !current()) return;
+    const clamped = Math.max(1, Math.min(totalPages(), target));
+    const here = currentPage();
+    if (clamped === here) return;
+    if (clamped <= pageOffset) {
+      const u = units[(clamped - 1) * PAGE_SIZE];
+      if (u?.domRef) {
+        location.hash = `#/${tlg}/${work.id}?ref=${encodeURIComponent(u.domRef)}`;
+      }
+      return;
+    }
+    if (clamped > here &&
+        (clamped - here > 50 || (pageOffset > 0 && clamped - here > 5))) {
+      const idx = (clamped - 1) * PAGE_SIZE;
+      while (units.length <= idx && partIndex < work.files.length && current()) {
+        try { await fetchPart(); } catch { return; }
+      }
+      const u = units[idx];
+      if (u?.domRef) {
+        location.hash = `#/${tlg}/${work.id}?ref=${encodeURIComponent(u.domRef)}`;
+        return;
+      }
+    }
+    await turnPage(clamped - here);
+  };
+
   /** Page turning: delta ±1 steps or a jump to an absolute page number. */
   const turnPage = async (delta: number): Promise<void> => {
     if (busy || !delta || !current()) return;
-    const target = Math.max(1, Math.min(totalPages(), pageRows.length + delta));
-    if (target === pageRows.length) return;
+    const from = currentPage();
+    const target = Math.max(1, Math.min(totalPages(), from + delta));
+    if (target === from) return;
+    if (target <= pageOffset) {
+      const u = units[(target - 1) * PAGE_SIZE];
+      if (u?.domRef) {
+        location.hash = `#/${tlg}/${work.id}?ref=${encodeURIComponent(u.domRef)}`;
+      }
+      return;
+    }
     busy = true; status.replaceChildren(); paintPager();
     try {
-      if (delta > 0) {
-        while (pageRows.length < target && !atEnd && current()) {
+      if (target > from) {
+        while (currentPage() < target && !atEnd && current()) {
           await loadNextPage();
           paintPager(); // progress feedback on long multi-page jumps
         }
       } else {
-        while (pageRows.length > target && pageRows.length > 1) popPage();
+        while (currentPage() > target && pageRows.length > 1) popPage();
       }
       stopTTS(); hidePanel();
       window.scrollTo({ top: 0 });
     } finally { busy = false; if (current()) paintPager(); }
   };
-  /** Page forward until the unit with this ref is rendered, then center it.
-   *  Capped at ~40 pages (1200 units) so a bogus ref cannot load a whole work. */
-  const jumpToRef = async (ref: string): Promise<void> => {
+  const findUnitIndexByRef = (targetRef: string): number =>
+    units.findIndex((u) => u.domRef === targetRef || u.ref === targetRef);
+  /** Make sure a unit ref is painted, reopening the window when needed, then
+   *  center it. Far deep links are already positioned by the init window. */
+  const jumpToRef = async (targetRef: string): Promise<void> => {
     const find = (): HTMLElement | null =>
-      body.querySelector<HTMLElement>(`[data-ref="${CSS.escape(ref)}"]`);
+      body.querySelector<HTMLElement>(`[data-ref="${CSS.escape(targetRef)}"]`);
     let target = find();
-    let guard = 0;
-    while (!target && !atEnd && guard < 40 && current()) {
-      busy = true; paintPager();
-      await loadNextPage();
-      busy = false; paintPager();
+    if (!target && current()) {
+      let idx = findUnitIndexByRef(targetRef);
+      while (idx < 0 && partIndex < work.files.length && current()) {
+        try { await fetchPart(); } catch { break; }
+        idx = findUnitIndexByRef(targetRef);
+      }
+      if (idx < 0 || !current()) return;
+      const targetPage = Math.floor(idx / PAGE_SIZE) + 1;
+      if (targetPage <= pageOffset) {
+        const u = units[idx];
+        if (u?.domRef) {
+          location.hash = `#/${tlg}/${work.id}?ref=${encodeURIComponent(u.domRef)}`;
+        }
+        return;
+      }
+      await goToPage(targetPage);
       target = find();
-      guard += 1;
     }
     if (!target || !current()) return;
-    savePosition(ref);
+    savePosition(targetRef);
     target.scrollIntoView({ block: "center" });
     target.classList.add("ref-flash");
     window.setTimeout(() => target!.classList.remove("ref-flash"), 2400);
@@ -637,8 +710,15 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     if (event.key === "Enter") {
       event.preventDefault();
       const value = Number(jump.value);
-      if (Number.isInteger(value) && value >= 1) void turnPage(value - pageRows.length);
+      if (Number.isInteger(value) && value >= 1) void goToPage(value);
     }
+  };
+  refJump.onkeydown = (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const target = refJump.value.trim();
+    if (!target) return;
+    location.hash = `#/${tlg}/${work.id}?ref=${encodeURIComponent(target)}`;
   };
   let saveTimer = 0;
   const onScroll = () => {
@@ -669,13 +749,30 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     translationVersion++;
   };
   await Promise.all([loadParticles().catch(() => {}), loadMeters().catch(() => {}), loadNotes(tlg, work.id).catch(() => null)]);
+  // Deep-link windowing: a ref far into a long work locates its unit first
+  // and paints only the page containing it (shallow refs within 5 pages keep
+  // the normal page-1 start so scrolling back stays seamless).
+  if (ref) {
+    let idx = findUnitIndexByRef(ref);
+    while (idx < 0 && partIndex < work.files.length && current()) {
+      try { await fetchPart(); } catch { break; }
+      idx = findUnitIndexByRef(ref);
+    }
+    if (idx >= 0) {
+      const startPage = Math.floor(idx / PAGE_SIZE) + 1;
+      if (startPage > 5) {
+        pageOffset = startPage - 1;
+        rendered = windowStartUnit();
+      }
+    }
+  }
   await loadNextPage();
   if (!current()) return;
   paintPager();
   rebuildChapters();
   void scanChapters(); // complete the chapter menu quietly in the background
-  // resume: honor an explicit ?ref= deep link by paging forward to it.
-  // A bogus ref falls back to page 1 with an explanatory note.
+  // resume: honor an explicit ?ref= deep link; a bogus ref falls back to
+  // page 1 with an explanatory note.
   if (ref) {
     if (!body.querySelector(`[data-ref="${CSS.escape(ref)}"]`)) await jumpToRef(ref);
     else {

@@ -3,7 +3,7 @@
 // best current lemma stored as info. Rendering hooks live in render.ts;
 // this module owns storage, stats, bulk-confirm modal, the known-words
 // review panel, and the toolbar controls. All DOM via textContent — never innerHTML.
-import { glossLookup, loadGloss, type Gloss } from "./api";
+import { glossLookup, loadGloss, stripAccents, type Gloss } from "./api";
 import { openLexicon } from "./lexicon";
 
 type El = HTMLElement;
@@ -252,20 +252,43 @@ export function openVocabPanel(): void {
   head.appendChild(close);
   panel.appendChild(head);
   const note = el("p", "star-panel-empty");
+  const filterInp = el("input", "vocab-filter") as HTMLInputElement;
+  filterInp.type = "search";
+  filterInp.placeholder = "Filter known words…";
+  filterInp.setAttribute("aria-label", "Filter known words");
+  filterInp.autocomplete = "off";
+  filterInp.hidden = true;
+  filterInp.addEventListener("input", () => renderAll());
   const listEl = el("ul", "star-list vocab-list");
+  panel.appendChild(filterInp);
   panel.appendChild(note);
   panel.appendChild(listEl);
 
   const shown: Array<[string, VocabEntry]> = [];
+  let renderSeq = 0;
   const renderAll = (): void => {
-    const all = Object.entries(load().known)
+    const seq = ++renderSeq;
+    const rawAll = Object.entries(load().known)
       .sort((a, b) => (b[1]?.ts ?? 0) - (a[1]?.ts ?? 0));
-    title.textContent = `Known words (${all.length})`;
+    const q = stripAccents(filterInp.value.trim());
+    const all = q
+      ? rawAll.filter(([k, e]) =>
+          k.includes(q) || stripAccents(e.lemma ?? "").includes(q))
+      : rawAll;
+    filterInp.hidden = rawAll.length <= 8;
+    title.textContent = q
+      ? `Known words (${all.length} of ${rawAll.length})`
+      : `Known words (${rawAll.length})`;
     listEl.replaceChildren();
     shown.length = 0;
-    if (!all.length) {
+    if (!rawAll.length) {
       note.hidden = false;
       note.textContent = "No known words yet — click a word and “Mark known ✓”, or use “Mark page known”.";
+      return;
+    }
+    if (!all.length) {
+      note.hidden = false;
+      note.textContent = `No known words match “${filterInp.value.trim()}”.`;
       return;
     }
     note.hidden = true;
@@ -305,7 +328,7 @@ export function openVocabPanel(): void {
       .map(([, e]) => e.lemma).filter((l): l is string => !!l)));
     if (lemmas.length) {
       void loadGloss(lemmas).then((glosses) => {
-        if (!panel.isConnected) return;
+        if (!panel.isConnected || seq !== renderSeq) return;
         const rows = listEl.querySelectorAll<HTMLElement>(".vocab-gloss");
         shown.forEach(([, e], i) => {
           const g: Gloss | undefined = e.lemma

@@ -68,26 +68,37 @@ under every single word — entirely from static JSON, with no backend.
 - **Paste & Parse** — tokenise and analyse arbitrary Greek text on the fly
   (elision-aware tokenizer; reports how many tokens Morpheus could not
   parse).
-- **Reader controls** — show/hide glosses, A− / A+ text sizing, "Load more"
-  pagination over ≤1 MB part files, and **Find in text** — searches every
-  unit of the current work (accent-insensitive, Greek or Beta Code, single
-  words or phrases within a line/chunk), steps through matches with
-  Enter/Prev/Next, pages forward to far hits and highlights them in place.
+- **Reader controls** — show/hide glosses and parse cards (text-only reading
+  mode), A− / A+ text sizing (all remembered in localStorage), a
+  “Go to ref…” citation box, “Load more” pagination over ≤1 MB part files,
+  and **Find in text** — searches every unit of the current work
+  (accent-insensitive, Greek or Beta Code, single words or phrases within a
+  line/chunk), steps through matches with Enter/Prev/Next, pages forward to
+  far hits and highlights them in place. Far `?ref=` deep links open directly
+  at the requested page window instead of rendering hundreds of earlier pages.
+- **Grammar code help** — every parse card's Morpheus shorthand (`N · fem acc
+  sg · is_ews`, `w_stem,reg_conj`, `epic doric ionic aeolic`) has a hover
+  expansion, the word panel spells it out in plain English, and the toolbar
+  “Grammar ?” legend explains parts of speech, features, dialects, declensions
+  and stems.
 - **Lexicon drawer** — one search box accepting Greek or Beta Code forms and
   LSJ headword prefixes; every result expands on click to show its merged
-  morphological analyses and all LSJ senses. While reading Homer, the
+  morphological analyses, all LSJ senses, and (when indexed) corpus-wide
+  concordance counts with clickable example lines. While reading Homer, the
   Autenrieth and Cunliffe Homeric dictionaries join the LSJ as sources.
 - **Known words** — "Mark known ✓" in the word panel, "Mark page known" in
-  bulk, and a **Known list** panel to review or remove saved words (with
+  bulk, and a **Known list** panel to review or filter saved words (with
   lazy glosses and click-through to the lexicon). Vocab stays in
   localStorage, exportable/importable from About.
 - **Ancient Greek TTS** — offline, on-device speech via espeak-ng WASM with the
   `grc` (Ancient Greek, reconstructed pronunciation) voice — robotic but
-  faithful, never modern Greek. Per-line 🔊 buttons next to every ref plus a
-  global ▶ Play / ⏸ Pause bar; the WASM (`espeak-ng.wasm`, ~18 MB) is
-  bundled in `public/`/`dist` and cached by the service worker. If the WASM
-  or `grc` voice is unavailable, playback fails with an explicit error —
-  there is deliberately no modern-Greek fallback speaking path.
+  faithful, never modern Greek. Per-line 🔊 buttons next to every ref, a
+  word-level 🔊 Hear word button in the word panel, selectable 0.7×/1×/1.3×
+  speed (remembered), plus a global ▶ Play / ⏸ Pause bar; the WASM
+  (`espeak-ng.wasm`, ~18 MB) is bundled in `public/`/`dist` and cached by the
+  service worker. If the WASM or `grc` voice is unavailable, playback fails
+  with an explicit error — there is deliberately no modern-Greek fallback
+  speaking path.
 - **Static JSON shards** — morphology and glosses are alphabet-sharded JSON
   files fetched lazily per page; texts load part-by-part as you read. No
   server, no database: any static host works.

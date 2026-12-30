@@ -16,6 +16,33 @@ let status: TTSStatus = "idle";
 // clearing). A single-slot callback previously let the FIRST per-unit 🔊
 // click replace the toolbar's listener, freezing Play/Pause/Stop labels.
 const statusCbs = new Set<StatusCb>();
+
+/** Selectable playback speeds (espeak-ng `-s` scales around the default
+ *  175 wpm). Stored in localStorage so slow/fast reading survives reloads. */
+export const TTS_RATES: ReadonlyArray<{ value: number; label: string }> = [
+  { value: 0.7, label: "0.7×" },
+  { value: 1, label: "1×" },
+  { value: 1.3, label: "1.3×" },
+];
+const SPEED_KEY = "greek-reader.tts.rate";
+function readRate(): number {
+  try {
+    const v = parseFloat(localStorage.getItem(SPEED_KEY) ?? "");
+    if (TTS_RATES.some((r) => r.value === v)) return v;
+  } catch { /* storage blocked */ }
+  return 1;
+}
+let speechRate = readRate();
+
+export function getTtsRate(): number {
+  return speechRate;
+}
+
+export function setTtsRate(rate: number): void {
+  if (!TTS_RATES.some((r) => r.value === rate)) return;
+  speechRate = rate;
+  try { localStorage.setItem(SPEED_KEY, String(rate)); } catch { /* ignore */ }
+}
 let audio: HTMLAudioElement | null = null;
 let currentUrl: string | null = null;
 let queueAbort = false;
@@ -160,9 +187,10 @@ async function tryEspeakGrc(text: string, gen: number): Promise<boolean> {
       return p;
     };
     const { ssml, needsSsml } = toSsmlWithPauses(text);
+    const wpm = String(Math.round(175 * speechRate));
     const args = needsSsml
-      ? ["-v", "grc", "-m", "-w", outFile, ssml]
-      : ["-v", "grc", "-w", outFile, text];
+      ? ["-v", "grc", "-s", wpm, "-m", "-w", outFile, ssml]
+      : ["-v", "grc", "-s", wpm, "-w", outFile, text];
     const opts: Record<string, unknown> = {
       locateFile: (path: string) => locate(path),
       arguments: args,

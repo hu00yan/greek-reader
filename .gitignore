@@ -39,3 +39,6 @@ preview.pid
 /data/
 
 .cache-trans-alt/
+
+# local cache symlinks/directories (e.g. .cache-corpus -> ~/mycode/var/cache/...)
+.cache-*
