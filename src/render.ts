@@ -1697,10 +1697,28 @@ function concordBlock(lemma: string, entry: ConcordEntry, ctx: RenderCtx): El {
   const block = el("div", "concord-block");
   block.appendChild(el("h3", undefined, `Term dossier & concordance — ${lemma} (corpus ×${entry.total})`));
   const wk = currentConcordWorkKey;
+  const keyExact = lemmaKey(lemma);
+  const keyFolded = stripAccents(keyExact);
+  // All occurrences in the current work from the aligned AGDT treebank (T10):
+  // complete for the 13 syntax-covered works, independent of the capped
+  // concordance examples.
+  const synOcc: Array<{ ref: string; form: string; dep: string }> = [];
+  for (const [ref, unit] of Object.entries(currentSyntax()?.units ?? {})) {
+    for (const t of unit.tokens) {
+      const k = lemmaKey(t.lemma || "");
+      if (k === keyExact || stripAccents(k) === keyFolded) {
+        synOcc.push({ ref, form: t.form, dep: t.dep });
+      }
+    }
+  }
   const inWorkExamples: string[] = [];
-  if (wk && entry.works[wk]) {
-    const w = entry.works[wk];
-    block.appendChild(el("div", "concord-sub", `In this work ×${w.n}`));
+  const concW = wk ? entry.works[wk] : undefined;
+  const inWorkCount = concW?.n ?? synOcc.length;
+  if (wk && inWorkCount > 0) {
+    const w = concW ?? { n: synOcc.length, more: false, ex: [] };
+    block.appendChild(el("div", "concord-sub", concW
+      ? `In this work ×${w.n}`
+      : `In this work ×${synOcc.length} (treebank-aligned)`));
     if (w.ex.length) {
       for (const ex of w.ex.slice(0, 3)) {
         const row = concordExampleRow(wk, ex);
@@ -1711,8 +1729,48 @@ function concordBlock(lemma: string, entry: ConcordEntry, ctx: RenderCtx): El {
           row.appendChild(el("div", "dossier-tr", `“${txt}”`));
         });
       }
-    } else {
+    } else if (!synOcc.length) {
       block.appendChild(el("p", "word-form", "No example line indexed for this work."));
+    }
+    if (synOcc.length) {
+      const occBtn = el("button", "dossier-occ-btn",
+        `List all in this work (treebank): ×${synOcc.length}`) as HTMLButtonElement;
+      occBtn.type = "button";
+      const list = el("div", "dossier-occ-list hidden");
+      let built = false;
+      occBtn.addEventListener("click", () => {
+        if (!built) {
+          built = true;
+          const cap = 120;
+          for (const occ of synOcc.slice(0, cap)) {
+            const row = el("button", "concord-row dossier-occ-row") as HTMLButtonElement;
+            row.type = "button";
+            row.title = `Jump to ${wk.replace("--", " ")} ${occ.ref}`;
+            row.appendChild(el("span", "concord-ref", occ.ref));
+            const formSpan = el("span", "concord-ctx", occ.form);
+            formSpan.lang = "grc";
+            row.appendChild(formSpan);
+            row.appendChild(el("span", "concord-work", deprelLabel(occ.dep)));
+            row.addEventListener("click", () => jumpToConcordExample(wk, occ.ref));
+            list.appendChild(row);
+          }
+          if (synOcc.length > cap) {
+            list.appendChild(el("p", "concord-counts",
+              `+${synOcc.length - cap} more occurrences (showing first ${cap})`));
+          }
+        }
+        const show = list.classList.contains("hidden");
+        list.classList.toggle("hidden", !show);
+        occBtn.textContent = show
+          ? `Hide occurrences (×${synOcc.length})`
+          : `List all in this work (treebank): ×${synOcc.length}`;
+      });
+      block.appendChild(occBtn);
+      block.appendChild(list);
+      // seed the AI summary with up to 10 real occurrence lines from treebank
+      for (const occ of synOcc.slice(0, 10)) {
+        inWorkExamples.push(`${occ.ref}: ${occ.form}`);
+      }
     }
     // T10: AI usage summary (single click, BYOK, cached per work+lemma)
     const aiBtn = el("button", "dossier-ai-btn", "AI: usage in this work") as HTMLButtonElement;
@@ -1723,7 +1781,7 @@ function concordBlock(lemma: string, entry: ConcordEntry, ctx: RenderCtx): El {
       aiBtn.disabled = true;
       out.textContent = "Generating…";
       const gl = glossLookup(ctx.gloss, lemma);
-      void summarizeWordInWork(wk, lemma, gl?.g ?? "", w.n, inWorkExamples)
+      void summarizeWordInWork(wk, lemma, gl?.g ?? "", inWorkCount, inWorkExamples)
         .then((text) => { out.textContent = text; })
         .catch((e) => { out.textContent = `AI summary failed: ${(e as Error).message}`; })
         .finally(() => { aiBtn.disabled = false; });
@@ -2212,6 +2270,13 @@ function openPanel(span: El, word: string, ctx: RenderCtx, unitRef = "", wordIdx
       const host = el("div", "concord-host");
       body.appendChild(host);
       void (async () => {
+        if (!currentSyntax() && currentConcordWorkKey?.includes("--")) {
+          const [tlg, wid] = currentConcordWorkKey.split("--");
+          try {
+            const syn = await loadSyntax(tlg, wid);
+            if (syn) setCurrentSyntax(syn);
+          } catch { /* no treebank for this work */ }
+        }
         const blocks: El[] = [];
         for (const { lemma, key } of concordLemmas) {
           const entry = await loadConcordance(lemma, key);

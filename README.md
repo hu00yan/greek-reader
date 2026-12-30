@@ -33,7 +33,9 @@ under every single word — entirely from static JSON, with no backend.
 - **Concordance & term dossier** — the word panel shows exact corpus counts
   and example lines indexed by lemma (`public/data/concord/`, built by
   `pipeline/build_concordance.py`), including "In this work ×N" with
-  translation snippets, plus a single-click BYOK usage summary.
+  translation snippets, a treebank-backed "List all in this work" occurrence
+  list for the 13 syntax-covered works (each row jumps to its line), plus a
+  single-click BYOK usage summary.
 - **Syntax layer** — 13 works carry AGDT 2.1 dependency syntax
   (`public/data/syntax/`); the Syntax toolbar toggle highlights the clicked
   word's dependency subtree across lines and the panel shows head/dependents.

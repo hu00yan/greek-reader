@@ -2030,3 +2030,18 @@ body.tr-compare .tr-unit.tr-has-alt > .tr-alt {
   white-space: pre-wrap;
 }
 .notes-badge.candidate { border-style: dashed; color: var(--accent); }
+
+/* ---- T10 full in-work occurrence list (treebank-backed) ---- */
+.dossier-occ-btn {
+  display: block;
+  margin: 6px 0 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 5px;
+  padding: 4px 9px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.dossier-occ-list { margin: 4px 0 8px; }
+.dossier-occ-list.hidden { display: none; }
