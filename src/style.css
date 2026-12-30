@@ -2146,3 +2146,38 @@ body.hide-parses .particle-row { display: none; }
   cursor: pointer;
 }
 .lex-concord-row:hover { border-color: var(--accent); }
+
+/* ---- word details docks beside the translation drawer on wide screens ----
+   Previously both were fixed at right:0 (side-panel z-index 40 over the
+   translation drawer z-index 35), so clicking a word hid the English text.
+   From 80rem up, the panel sits immediately left of translation and #app is
+   squeezed by both; narrower viewports keep the old overlay behaviour. */
+@media (min-width: 80rem) {
+  body.translation-open.panel-open {
+    --tr-panel-w: min(var(--drawer-width), 28vw);
+    --word-panel-w: min(18rem, 24vw);
+  }
+  body.translation-open.panel-open #tr-drawer {
+    width: var(--tr-panel-w);
+  }
+  body.translation-open.panel-open .side-panel {
+    right: var(--tr-panel-w);
+    width: var(--word-panel-w);
+  }
+  body.translation-open.panel-open #app {
+    margin-right: calc(var(--tr-panel-w) + var(--word-panel-w));
+    width: auto;
+    max-width: calc(100vw - var(--tr-panel-w) - var(--word-panel-w) - 2.5rem);
+  }
+  body.lexicon-open.translation-open.panel-open #app {
+    max-width: calc(100vw - min(var(--drawer-width), 94vw) -
+      var(--tr-panel-w) - var(--word-panel-w) - 2rem);
+  }
+}
+
+/* range-aligned translation blocks: one English passage covers several Greek
+   lines (e.g. Clouds/Medea line ranges) — the ref shows the span it covers */
+.tr-unit.tr-range .tr-ref {
+  color: var(--warm);
+  font-weight: 600;
+}

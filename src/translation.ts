@@ -8,6 +8,8 @@ import { fetchJSON, stripAccents, type CatalogWork, type Unit, type WorkPart } f
 import { getSpeakerLabel, hashColor, SPEAKER_LEMMAS } from "./render";
 import type { RenderCtx } from "./render";
 import { attachDrawerResize } from "./drawer-resize";
+import { markLayerClosed, markLayerOpen } from "./overlay-stack";
+import { alignTranslationBlocks, blockRefLabel } from "./translation-align";
 
 type El = HTMLElement;
 const el = (tag: string, cls?: string, text?: string): El => {
@@ -119,6 +121,7 @@ export function closeTranslation(): void {
   panel?.classList.add("hidden");
   document.body.classList.remove("translation-open");
   document.body.classList.remove("tr-compare");
+  markLayerClosed("translation");
   document.dispatchEvent(new Event("tr-closed"));
 }
 
@@ -141,21 +144,13 @@ export function creditLine(t: TrMeta): string {
   return bits.join(" · ");
 }
 
-// Close on Escape (global, idempotent) + outside-pointerdown backdrop.
-// Both paths funnel through closeTrDrawer() so every closer stays consistent.
+// Outside-pointerdown backdrop. Escape is dispatched once by main.ts (topmost
+// overlay only) so this drawer does not close together with the word panel.
+// Invisible "backdrop": a pointerdown anywhere outside the drawer closes it.
+// Interactive chrome (toolbar, other drawers/panels, modals, gear) is
+// excluded so those clicks keep working instead of being swallowed.
 if (!(globalThis as unknown as Record<string, unknown>).__trEscBound) {
   (globalThis as unknown as Record<string, unknown>).__trEscBound = true;
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      const p = document.getElementById("tr-drawer");
-      if (p && !p.classList.contains("hidden")) {
-        closeTranslation();
-      }
-    }
-  });
-  // Invisible "backdrop": a pointerdown anywhere outside the drawer closes it.
-  // Interactive chrome (toolbar, other drawers/panels, modals, gear) is
-  // excluded so those clicks keep working instead of being swallowed.
   document.addEventListener("pointerdown", (e) => {
     const p = document.getElementById("tr-drawer");
     if (!p || p.classList.contains("hidden")) return;
@@ -286,8 +281,10 @@ export async function openTranslation(
   panel.appendChild(body);
   const note = el("p", "tr-credits", "Loading translation…");
   panel.appendChild(note);
+  const wasHidden = panel.classList.contains("hidden");
   panel.classList.remove("hidden");
   document.body.classList.add("translation-open");
+  if (wasHidden) markLayerOpen("translation");
   attachDrawerResize(panel, "right");
 
   // fetch all translation parts (Greek WorkPart shape or trans {text} shape)
@@ -346,6 +343,20 @@ export async function openTranslation(
     note.appendChild(retry);
   }
   if (version !== requestVersion) return null;
+
+  // Range-anchored translations (e.g. Clouds: 783 English units for 1,656
+  // Greek lines) map several Greek lines to one English paragraph. Detect the
+  // mode and group rows below instead of leaving most lines unaligned.
+  const { blocks: trBlocks, rangeMode } = alignTranslationBlocks(
+    greekUnits().map((u) => ({ ref: u.ref, occurrence: u.occurrence })),
+    trUnits.map((u) => u.ref),
+    work.unitCount,
+  );
+  if (rangeMode) {
+    credits.append(
+      " · Range-aligned — each English passage covers the Greek lines in its ref span.",
+    );
+  }
 
   // Translation comparison (T8): side-by-side column when a second public
   // domain translation loaded; hidden entirely when none ships.
@@ -433,23 +444,31 @@ export async function openTranslation(
 
   const rows: El[] = [];
   const used = new Set<number>();
-  for (let i = 0; i < greek.length; i++) {
-    const gu = greek[i];
-    let j = -1;
-    if (gu.ref) {
-      const matches = trUnits.map((t, k) => t.ref === gu.ref ? k : -1).filter((k) => k >= 0);
-      j = matches[gu.occurrence ?? 0] ?? -1;
-    }
+  const blockRowOfGreek: number[] = new Array(greek.length).fill(-1);
+  for (const block of trBlocks) {
+    const i0 = block.greekIndices[0];
+    const gu = greek[i0];
+    const j = block.trIndex;
     const row = el("div", "tr-unit");
-    const raw = trUnits[j] as unknown as { _text?: string; words: string[] };
+    const multi = block.greekIndices.length > 1;
+    if (multi) row.classList.add("tr-range");
+    const raw = j >= 0
+      ? trUnits[j] as unknown as { _text?: string; words: string[] }
+      : undefined;
     // preserve original casing — no toUpperCase
-    const txt = j >= 0 ? (raw?._text ?? raw?.words.join(" ") ?? "—") : "No aligned translation for this passage.";
+    const txt = j >= 0
+      ? (raw?._text ?? raw?.words.join(" ") ?? "—")
+      : "No aligned translation for this passage.";
     // determine English speaker for coloring: prefer strict extraction from txt, fallback to Greek->English
     // Do not color inline mentions; only very start colon/verb or Greek first token.
     let engLabel: string | null = englishSpeakerFromText(txt);
     let engSource: "english" | "greek" | null = engLabel ? "english" : null;
     if (!engLabel) {
-      const gLabel = greekSpeakerByIdx.get(i);
+      let gLabel: string | undefined;
+      for (const idx of block.greekIndices) {
+        const l = greekSpeakerByIdx.get(idx);
+        if (l) { gLabel = l; break; }
+      }
       if (gLabel) {
         const key = stripAccents(gLabel).toLowerCase();
         let mapped: string | null = GREEK_TO_EN.get(key) ?? (EN_KNOWN.has(gLabel) ? gLabel : null);
@@ -483,8 +502,15 @@ export async function openTranslation(
         row.appendChild(lbl);
       }
     }
-    const refTxt = gu.ref || trUnits[j]?.ref || "";
-    if (refTxt) row.appendChild(el("span", "tr-ref", refTxt));
+    const refs = block.greekIndices.map((idx) => greek[idx].ref);
+    const refTxt = blockRefLabel(refs) || trUnits[j]?.ref || "";
+    if (refTxt) {
+      const refEl = el("span", "tr-ref", refTxt);
+      if (multi) {
+        refEl.title = `English passage covers Greek lines ${refTxt} (${block.greekIndices.length} units)`;
+      }
+      row.appendChild(refEl);
+    }
     row.appendChild(el("div", "tr-text", txt || "—"));
     if (alts.length && gu.ref) {
       const alt = alts.map((a) => altTextFor(a, gu.ref!)).find((x) => x);
@@ -500,7 +526,9 @@ export async function openTranslation(
     }
     if (j >= 0) used.add(j);
     body.appendChild(row);
+    const rowIndex = rows.length;
     rows.push(row);
+    for (const idx of block.greekIndices) blockRowOfGreek[idx] = rowIndex;
   }
   // leftover translation units with no Greek counterpart (rare)
   for (let k = 0; k < trUnits.length; k++) {
@@ -516,11 +544,12 @@ export async function openTranslation(
 
   // Scroll sync by REF MAPPING (not scroll ratio): find the Greek row whose
   // center is nearest the viewport focus line, then scroll the drawer so the
-  // translation row with the SAME index is at the top of its viewport.
-  // rows[] is built 1:1 with the greek units (leftover translation units are
-  // appended after), so index mapping IS the ref mapping. Throttled to one
-  // run per animation frame. Manual drawer scrolling pauses auto-sync
-  // briefly so the reader never fights the user.
+  // translation block covering that row is at the top of its viewport.
+  // blockRowOfGreek maps each Greek unit to its block row (one-to-one for
+  // line-aligned works, several Greek lines → one English block for
+  // range-anchored works). Throttled to one run per animation frame. Manual
+  // drawer scrolling pauses auto-sync briefly so the reader never fights the
+  // user.
   if (scrollCleanup) {
     scrollCleanup();
     scrollCleanup = null;
@@ -546,7 +575,10 @@ export async function openTranslation(
       const d = Math.abs(c - fy);
       if (d < bestDist) { bestDist = d; best = i; }
     });
-    const tr = rows[Math.min(best, rows.length - 1)];
+    const mapped = blockRowOfGreek[best];
+    const targetRow = mapped >= 0 && mapped < rows.length
+      ? mapped : Math.min(best, rows.length - 1);
+    const tr = rows[targetRow];
     if (!tr) return;
     // Align the matched translation row's top with the focused Greek row's
     // viewport position (NOT the drawer top — that clipped the row half out
@@ -562,7 +594,7 @@ export async function openTranslation(
     const wantY = Math.min(Math.max(gTop, minY), maxY);
     lastWrite = performance.now(); // mark echo so onDrawerScroll ignores it
     panel.scrollTop = Math.max(0, panel.scrollTop + (trRect.top - wantY));
-    rows.forEach((r, i2) => r.classList.toggle("current", i2 === best));
+    rows.forEach((r, i2) => r.classList.toggle("current", i2 === targetRow));
   };
   const scheduleSync = (): void => {
     if (rafPending) return;
@@ -605,9 +637,11 @@ export async function openTranslation(
       // toggle returns true if now contains hidden
       if (nowHidden) {
         document.body.classList.remove("translation-open");
+        markLayerClosed("translation");
         panel!.dispatchEvent(new CustomEvent("tr-closed", { bubbles: false }));
       } else {
         document.body.classList.add("translation-open");
+        markLayerOpen("translation");
         scheduleSync();
       }
     },

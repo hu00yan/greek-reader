@@ -108,6 +108,19 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-30 22:12 CST: Pushed overlay/layout + range-translation fix:
+  on ≥80rem screens the word-details panel now docks left of the English
+  translation instead of covering it (main text squeezed by both); Escape is
+  a single dispatcher that closes only the most recently opened layer
+  (word panel → translation → lexicon, modals first, Find box cleared
+  first); T/L shortcuts toggle translation/lexicon. Range-anchored
+  translations (Clouds 783 units / 1,656 lines, Medea, Antigone, etc.) now
+  render one English block per Greek line span with its ref range (e.g.
+  `1–4`, `5–9`) and scroll sync highlights the covering block; line-aligned
+  translations (Iliad, Ion, Apology) keep one row per unit. Checks: `npx
+  tsc --noEmit`, 5 unit suites (incl. new translation-align), `npm run
+  build`, browser probes (3-panel non-overlap at 1280, Esc step-by-step,
+  T/L shortcuts, Clouds blocks + scroll sync, Ion drawer unchanged).
 - 2026-12-30 21:30 CST: Pushed reading-aid + paging batch (single commit):
   persisted reader preferences + “Hide parses” text-only mode; Morpheus
   grammar-code explanations (hover titles, panel plain-English line, Grammar ?

@@ -290,8 +290,10 @@ function shortcutList(): El {
   const rows: Array<[string, string]> = [
     ["/", "Focus the catalog search on the home page"],
     ["E", "Expand or collapse every candidate parse in the reader"],
+    ["T", "Toggle the English translation drawer in the reader"],
+    ["L", "Open or close the Lexicon drawer"],
     ["Enter", "In the reader’s Find box: search, then step to the next match"],
-    ["Esc", "Close the lexicon, the side panel, or clear the Find box"],
+    ["Esc", "Close the topmost open panel or drawer, one layer at a time (or clear the Find box)"],
   ];
   for (const [keys, desc] of rows) {
     const item = el("li");
@@ -354,7 +356,9 @@ export function renderAbout(app: HTMLElement): void {
     "Every parse card carries a hover explanation of its Morpheus codes and " +
     "the toolbar “Grammar ?” button opens the full legend (parts of speech, " +
     "features, dialects, declensions and stems). The Lexicon drawer expands " +
-    "each hit with corpus-wide concordance occurrences.",
+    "each hit with corpus-wide concordance occurrences. Range-anchored " +
+    "translations (e.g. Clouds, Medea) show one English block labelled with " +
+    "the Greek line range it covers instead of one row per missing line.",
   ));
   app.appendChild(yourData());
 

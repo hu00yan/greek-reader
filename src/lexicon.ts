@@ -15,6 +15,7 @@ import {
   mergeFeatures, morphClass, MORPH_CLASS_LABEL, splitByMorphClass,
 } from "./parse-merge";
 import { loadConcordance, type ConcordExample } from "./concordance";
+import { markLayerClosed, markLayerOpen } from "./overlay-stack";
 
 type El = HTMLElement;
 const el = (tag: string, cls?: string, text?: string): El => {
@@ -207,6 +208,7 @@ export function openLexicon(prefill?: string): void {
   const d = ensureDrawer();
   d.classList.remove("hidden");
   document.body.classList.add("lexicon-open");
+  markLayerOpen("lexicon");
   void refreshSourceFilter();
   if (prefill && input) {
     input.value = prefill;
@@ -221,6 +223,7 @@ export function openLexicon(prefill?: string): void {
 export function closeLexicon(): void {
   drawer?.classList.add("hidden");
   document.body.classList.remove("lexicon-open");
+  markLayerClosed("lexicon");
 }
 
 export function toggleLexicon(): void {
@@ -228,16 +231,22 @@ export function toggleLexicon(): void {
   else closeLexicon();
 }
 
-// Close on Escape
+// Keyboard shortcut: L toggles the Lexicon drawer (when not typing). Escape
+// is handled centrally in main.ts so it closes only the topmost overlay.
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && drawer && !drawer.classList.contains("hidden")) {
-    closeLexicon();
-  }
+  if (e.key !== "l" && e.key !== "L") return;
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target as HTMLElement | null;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" ||
+    t.tagName === "SELECT" || t.isContentEditable)) return;
+  e.preventDefault();
+  toggleLexicon();
 });
 
 export function lexiconButton(label = "Lexicon"): El {
   const b = el("button", undefined, label) as HTMLButtonElement;
   b.type = "button";
+  b.title = "Open or close the Lexicon (key: L)";
   b.addEventListener("click", () => toggleLexicon());
   return b;
 }

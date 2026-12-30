@@ -35,6 +35,7 @@ import {
 import { storage } from "./storage";
 import { explainCodes, featsTitle } from "./morph-help";
 import { openGrammarHelp } from "./grammar-help";
+import { markLayerClosed, markLayerOpen } from "./overlay-stack";
 
 type El = HTMLElement;
 const el = (tag: string, cls?: string, text?: string): El => {
@@ -1630,12 +1631,12 @@ export function hidePanel(): void {
   if (panel) panel.classList.add("hidden");
   document.body.classList.remove("panel-open");
   document.querySelectorAll(".w.active").forEach((n) => n.classList.remove("active"));
+  markLayerClosed("panel");
   if (focusedInside && active?.isConnected) active.focus();
 }
 
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") hidePanel();
-});
+// Escape is dispatched once by main.ts (topmost overlay only) so the word
+// panel, translation drawer and lexicon do not all close on one keypress.
 
 function particleBody(body: El, p: Particle): void {
   const pos = el("p", "word-form", `${p.form} · ${p.pos}${p.lemma !== p.form ? ` · lemma ${p.lemma}` : ""}`);
@@ -1675,6 +1676,7 @@ function openParticlePanel(p: Particle): void {
   particleBody(body, p);
   panelEl.classList.remove("hidden");
   document.body.classList.add("panel-open");
+  markLayerOpen("panel");
   panelEl.querySelector<HTMLButtonElement>(".close-btn")?.focus();
 }
 
@@ -2195,6 +2197,7 @@ function openNotesPanel(unit: Unit, ctx: RenderCtx): void {
   }
   panelEl.classList.remove("hidden");
   document.body.classList.add("panel-open");
+  markLayerOpen("panel");
   panelEl.querySelector<HTMLButtonElement>(".close-btn")?.focus();
 }
 
@@ -2456,5 +2459,6 @@ function openPanel(span: El, word: string, ctx: RenderCtx, unitRef = "", wordIdx
 
   p.classList.remove("hidden");
   document.body.classList.add("panel-open"); // squeeze #app so controls stay clickable
+  markLayerOpen("panel");
   p.querySelector<HTMLButtonElement>(".close-btn")?.focus();
 }

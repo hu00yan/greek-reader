@@ -21,6 +21,7 @@ import { initPWA } from "./pwa";
 import { renderHome } from "./home";
 import { continueReadingSection, saveRecent, setFocusedRef, setUnitContext } from "./bookmarks";
 import { stopTTS } from "./tts";
+import { topOpenLayer } from "./overlay-stack";
 
 const app = document.getElementById("app")!;
 const PAGE_SIZE = 30;
@@ -189,7 +190,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   };
   const trBtn = node("button", "tr-toggle", "English ▭");
   trBtn.setAttribute("aria-pressed", "false");
-  trBtn.title = "Toggle the English translation drawer";
+  trBtn.title = "Toggle the English translation drawer (key: T)";
   const renderedUnits = (): Unit[] => units.slice(windowStartUnit(), rendered);
   const refreshTranslation = async () => {
     const token = ++translationVersion;
@@ -210,6 +211,19 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     if (translationWanted) closeTranslation();
     else { translationWanted = true; void refreshTranslation(); }
   };
+  // Keyboard shortcut: T toggles the English translation drawer while reading
+  // (ignored while typing in a field). Escape is handled globally in main.ts.
+  const onReaderKey = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key !== "t" && event.key !== "T") return;
+    const t = event.target as HTMLElement | null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" ||
+      t.tagName === "SELECT" || t.isContentEditable)) return;
+    if (!trBtn.isConnected || trBtn.disabled) return;
+    event.preventDefault();
+    trBtn.click();
+  };
+  document.addEventListener("keydown", onReaderKey);
   if (work.translation?.files.length || work.translations?.length) controls.root.appendChild(trBtn);
 
   /* ---------------- find in this work ---------------- */
@@ -348,11 +362,15 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
       e.preventDefault();
       submitFind();
     } else if (e.key === "Escape") {
+      const had = !!findInput.value || matches.length > 0 || !!findInput.dataset.lastQuery;
       findInput.value = "";
       findInput.dataset.lastQuery = "";
       matches = [];
       findInfo.textContent = "";
       clearFindMarks();
+      // First Escape clears the Find box; only an empty box lets Escape close
+      // the topmost panel/drawer.
+      if (had) e.stopPropagation();
     }
   });
   findInput.addEventListener("input", () => {
@@ -746,6 +764,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     clearTimeout(saveTimer);
     window.removeEventListener("scroll", onScroll);
     document.removeEventListener("tr-closed", onTrClosed);
+    document.removeEventListener("keydown", onReaderKey);
     translationVersion++;
   };
   await Promise.all([loadParticles().catch(() => {}), loadMeters().catch(() => {}), loadNotes(tlg, work.id).catch(() => null)]);
@@ -804,6 +823,26 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
 }
 
 window.addEventListener("hashchange", () => void go());
+// Single Escape dispatcher: close exactly one overlay per keypress — the most
+// recently opened still-open layer (word panel / translation / lexicon).
+// Modals keep their own Escape handlers and take precedence while present.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  if (document.querySelector(".ai-modal-backdrop")) return;
+  const plainModal = document.querySelector<HTMLElement>(".modal-backdrop");
+  if (plainModal) { plainModal.remove(); return; }
+  const star = document.querySelector<HTMLElement>(".star-panel");
+  if (star) { star.remove(); return; }
+  const layer = topOpenLayer();
+  if (layer === "panel") { hidePanel(); return; }
+  if (layer === "translation") { closeTranslation(); return; }
+  if (layer === "lexicon") { closeLexicon(); return; }
+  // Fallback for any layer opened before the stack was initialised.
+  const tr = document.getElementById("tr-drawer");
+  if (tr && !tr.classList.contains("hidden")) { closeTranslation(); return; }
+  const lex = document.querySelector(".drawer.left:not(.hidden)");
+  if (lex) closeLexicon();
+});
 initLLM();
 initPWA();
 const lexFab = lexiconButton("Lexicon");
