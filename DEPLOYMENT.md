@@ -108,6 +108,17 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-30 00:28 CST: Pushed `b293d18` (T10 complete): word panel now offers
+  a treebank-backed "List all in this work" occurrence list for the 13
+  syntax-covered works (every occurrence line with dependency label; clicking
+  jumps to the line; e.g. Antigone δεινός ×8 treebank occurrences), awaits
+  AGDT syntax before rendering the concordance block, and falls back to the
+  treebank-aligned count when the capped concordance works list has no entry.
+  Checks: tsc, unit tests, all pipeline tests (workcards, notes --check 13
+  forms/16 line refs, --eval-auto 10/10 passages 0 errors, concordance,
+  syntax 30,924 units, etc.), `npm run build`; Cloudflare Pages `success`;
+  live probe verified the new occurrence list on
+  https://interlinear-greek.pages.dev/#/tlg0011/antigone?ref=96.
 - 2026-12-30 00:20 CST: Pushed `a07b33c`, `58ae120`, `92b6136`: work-card
   character attestation (translation name/alias or Greek lemma) with
   aliases/Greek names added; notes gate checks every prose "Line N" reference
