@@ -23,7 +23,7 @@ import {
 } from "./notes";
 export { diffTokens, lemmaCount, mergeFeatures };
 export type { Gloss };
-import { applyClasses, attachChip, isKnown, markKnown, toolbarControls, unmarkKnown } from "./vocab";
+import { applyClasses, attachChip, isKnown, markKnown, vocabMenuItems, unmarkKnown } from "./vocab";
 import { copyLinkButtonFor, openStarPanel, starButtonFor } from "./bookmarks";
 import { fetchHomerEntries, HOMER_DICTS, isHomerActive, openLexicon,
   lexiconButton } from "./lexicon";
@@ -33,6 +33,20 @@ import {
   getProsodyRaw, isProsodyEnabled, scansionForUnit, onProsodyToggle,
 } from "./prosody";
 import { storage } from "./storage";
+import {
+  applyDensity, glossDensity, morphDensity, onDensityChange, setGlossDensity,
+  setMorphDensity, toggleGlosses, toggleMorphology, wantsExpandedCandidates,
+  setHoldAll, showAllHeld,
+} from "./reading-prefs";
+import {
+  clearOccurrence, getOccurrence, onOccurrenceChange, parseSignature,
+  setOccurrence, type OccurrenceChoice,
+} from "./occurrence";
+import {
+  featureHighlightControl, getFeatureSelection, onFeatureHighlightChange,
+  parseHasFeature,
+} from "./feature-highlight";
+import { createAiAssistBlock, openAiActionMenu } from "./ai-assist";
 import { explainCodes, featsTitle } from "./morph-help";
 import { openGrammarHelp } from "./grammar-help";
 import { markLayerClosed, markLayerOpen } from "./overlay-stack";
@@ -64,13 +78,10 @@ export interface RenderCtx {
 
 /* ---------------- persisted reader preferences ---------------- */
 
-const PREF_HIDE_GLOSS = "greek-reader.prefs.hide-gloss";
-const PREF_HIDE_PARSES = "greek-reader.prefs.hide-parses";
 const PREF_GREEK_SIZE = "greek-reader.prefs.greek-size";
 
 function applyStoredPrefs(): void {
-  if (storage.getItem(PREF_HIDE_GLOSS) === "1") document.body.classList.add("hide-gloss");
-  if (storage.getItem(PREF_HIDE_PARSES) === "1") document.body.classList.add("hide-parses");
+  applyDensity();
   const size = parseFloat(storage.getItem(PREF_GREEK_SIZE) ?? "");
   if (Number.isFinite(size) && size >= 0.9 && size <= 2.4) {
     document.documentElement.style.setProperty("--greek-size", `${size.toFixed(2)}rem`);
@@ -200,9 +211,9 @@ export function collapseAll(): void {
   notifyExpansion();
 }
 
-/** Keyboard shortcut: E toggles all candidates in the current view. */
+/** Expand-all keyboard shortcut moved off "E" (now English) to Shift+E. */
 function onGlobalKey(e: KeyboardEvent): void {
-  if (e.key !== "e" && e.key !== "E") return;
+  if (e.key !== "E" || !e.shiftKey) return;
   const t = e.target as HTMLElement | null;
   if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" ||
     t.isContentEditable)) return;
@@ -305,13 +316,29 @@ export function refreshParses(words?: string[]): void {
     rerenderAll(keys);
   }
   applyClasses();
+  applyFeatureHighlight();
 }
 
-function parseCards(word: string, ctx: RenderCtx): El {
+function parseCards(word: string, ctx: RenderCtx, occ: OccCtx | null = null): El {
   const col = el("div", "pcol");
+  if (occ) {
+    col.dataset.occWk = occ.wk;
+    col.dataset.occRef = occ.ref;
+    col.dataset.occWi = String(occ.wi);
+  }
   registerCol(stripAccents(word), col, word, ctx);
   fillParseCol(col, word, ctx);
   return col;
+}
+
+interface OccCtx { wk: string; ref: string; wi: number }
+
+function occOf(col: El): OccCtx | null {
+  const wk = col.dataset.occWk;
+  const ref = col.dataset.occRef;
+  const wi = Number(col.dataset.occWi);
+  if (wk === undefined || ref === undefined || !Number.isInteger(wi) || wi < 0) return null;
+  return { wk, ref, wi };
 }
 
 /** Grouping key for candidate rows: exact lemma (accents KEPT, case folded)
@@ -332,10 +359,43 @@ export function displayLemma(parses: Parse[]): string {
   return parses[0]?.l || "?";
 }
 
-/** (Re)render one word's parse column per current expansion state. */
+/** Stable per-candidate signature used to pin one analysis to an occurrence. */
+function groupSignature(group: Parse[]): string {
+  return parseSignature(
+    displayLemma(group),
+    morphClass(group[0]),
+    mergeFeatures(group).join(" · "),
+  );
+}
+
+/** Lead with the occurrence's chosen lemma / pinned parse (if any). */
+function applyOccurrenceOrder(
+  groups: Parse[][],
+  choice: OccurrenceChoice | undefined,
+): Parse[][] {
+  if (!choice || groups.length < 2) return groups;
+  let idx = -1;
+  if (choice.parse) {
+    idx = groups.findIndex((g) => groupSignature(g) === choice.parse);
+  }
+  if (idx < 0 && choice.lemma) {
+    const target = lemmaGroupKey(choice.lemma);
+    idx = groups.findIndex((g) =>
+      lemmaGroupKey(g[0].l) === target || lemmaGroupKey(displayLemma(g)) === target);
+  }
+  if (idx <= 0) return groups;
+  const out = groups.slice();
+  const [picked] = out.splice(idx, 1);
+  out.unshift(picked);
+  return out;
+}
+
+/** (Re)render one word's parse column per expansion state + occurrence pin. */
 function fillParseCol(col: El, word: string, ctx: RenderCtx): void {
   col.replaceChildren();
   const key = stripAccents(word);
+  const occ = occOf(col);
+  const choice = occ ? getOccurrence(occ.wk, occ.ref, occ.wi) : undefined;
   const parses = ctx.morph.get(key);
   if (!parses || parses.length === 0) {
     if (ctx.unknown?.has(key)) {
@@ -366,16 +426,14 @@ function fillParseCol(col: El, word: string, ctx: RenderCtx): void {
   // Keep the best-ranked lemma first so the collapsed card still leads.
   // Every parse in a group shares one lemma, so they share one score.
   groups.sort((a, b) => scoreParse(b[0], key, ctx) - scoreParse(a[0], key, ctx));
-  const lemmaOrder = groups;
+  const lemmaOrder = applyOccurrenceOrder(groups, choice);
 
   // Collapsed is the DEFAULT for every word, whether or not there is more
   // than one candidate: it shows the best lemma, its first sense only, and a
-  // "+N" chip when alternatives exist. Keying this on expansion state (not on
-  // lemma count) is what keeps the one-sense-per-word reading view intact —
-  // a word whose four parses are all one lemma must NOT fall through to the
-  // expanded renderer and dump every sense of its dictionary entry.
-  if (!expandedForms.has(key)) {
-    parseCard(lemmaOrder[0], ctx, col);
+  // "+N" chip when alternatives exist. Morphology density 4+ (or hold-Shift)
+  // expands every column into all candidates.
+  if (!wantsExpandedCandidates() && !expandedForms.has(key)) {
+    parseCard(lemmaOrder[0], ctx, col, occ, choice);
     const n = lemmaOrder.length - 1;
     if (n > 0) {
       const chip = el("button", "more-chip", `+${n}`) as HTMLButtonElement;
@@ -383,27 +441,27 @@ function fillParseCol(col: El, word: string, ctx: RenderCtx): void {
       chip.title = `${lemmaOrder.length} possible analyses — click to compare`;
       chip.setAttribute("aria-label",
         `${lemmaOrder.length} possible analyses for ${word}; click to show all`);
-      chip.addEventListener("click", () => toggleExpanded(word, ctx));
+      chip.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        toggleExpanded(word, ctx);
+      });
       col.appendChild(chip);
     }
     return;
   }
 
-  // expanded (or unambiguous): one card per analysis, features merged.
+  // expanded: one card per analysis, features merged.
   // The class badge is only worth showing when this column actually splits a
   // lemma across classes — otherwise every row would carry "inf." noise.
   const showClass = lemmaOrder.length > new Set(
     lemmaOrder.map((g) => lemmaGroupKey(g[0].l))).size;
   for (const group of lemmaOrder) {
-    for (const node of candidateRow(group, ctx, showClass)) {
+    for (const node of candidateRow(group, ctx, showClass, occ, choice)) {
       col.appendChild(node);
     }
   }
 }
 
-/** Gloss line(s) for a lemma. `full` adds the entry's further senses —
- *  the collapsed card stays one short line, the expanded row and the side
- *  panel show the alternatives too. */
 /** One LSJ sense line with its number when LSJ numbers it ("I.2. …"). */
 export function senseLine(sense: GlossSense): string {
   return sense.n ? `${sense.n}. ${sense.text}` : sense.text;
@@ -416,25 +474,90 @@ function extraSenses(g: Gloss): string[] {
   return g.s ?? [];
 }
 
-function glossNodes(g: Gloss | undefined, full: boolean): El[] {
+/** All sense strings for a gloss, primary first. */
+function allSenses(g: Gloss): string[] {
+  if (g.senses?.length) return g.senses.map(senseLine);
+  return [g.g, ...(g.s ?? [])];
+}
+
+/** Gloss layers for one card: the primary sense plus compact / extended
+ *  layers that CSS reveals by gloss density. When the reader chose a sense
+ *  for this occurrence, that sense leads and can be cleared.
+ *  `lemma` is the group's lemma (choice applies only to the matching lemma). */
+function glossNodes(
+  g: Gloss | undefined,
+  lemma: string,
+  occ: OccCtx | null,
+  choice?: OccurrenceChoice,
+): El[] {
   if (!g) return [];
-  const out = [el("div", "gloss", g.g)];
-  if (full) {
-    for (const extra of extraSenses(g)) {
-      out.push(el("div", "gloss gloss-more", extra));
+  const senses = allSenses(g);
+  const matchLemma = !!choice?.lemma &&
+    lemmaGroupKey(choice.lemma) === lemmaGroupKey(lemma);
+  const chosen = matchLemma && choice?.sense != null &&
+    choice.sense >= 0 && choice.sense < senses.length
+    ? choice.sense : -1;
+  const out: El[] = [];
+  const primaryText = chosen >= 0 ? senses[chosen] : g.g;
+  if (chosen >= 0 && occ) {
+    const first = el("button", "gloss g-first gloss-chosen", primaryText) as HTMLButtonElement;
+    first.type = "button";
+    first.title = "Your chosen sense for this occurrence — click to clear";
+    first.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      setOccurrence(occ.wk, occ.ref, occ.wi, { sense: undefined });
+    });
+    out.push(first);
+  } else {
+    out.push(el("div", "gloss g-first", primaryText));
+  }
+  const extras: Array<{ text: string; idx: number }> = [];
+  senses.forEach((text, idx) => {
+    if (idx !== 0 && idx !== chosen) extras.push({ text, idx });
+  });
+  if (extras.length) {
+    const compactText = extras.slice(0, 5).map((e) => e.text).join(" · ") +
+      (extras.length > 5 ? ` · +${extras.length - 5} senses` : "");
+    out.push(el("div", "gloss gloss-compact", compactText));
+    const full = el("div", "gloss-full");
+    for (const ex of extras.slice(0, 12)) {
+      if (occ) {
+        const b = el("button", "gloss gloss-more sense-pick", ex.text) as HTMLButtonElement;
+        b.type = "button";
+        b.title = "Use this sense for this occurrence";
+        b.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          setOccurrence(occ.wk, occ.ref, occ.wi, { lemma, sense: ex.idx });
+        });
+        full.appendChild(b);
+      } else {
+        full.appendChild(el("div", "gloss gloss-more", ex.text));
+      }
     }
+    if (extras.length > 12) {
+      full.appendChild(el("div", "gloss gloss-more", `+${extras.length - 12} more senses`));
+    }
+    out.push(full);
   }
   return out;
 }
 
 /**
- * One expanded candidate: lemma, morph class, merged features, gloss + extra
- * senses. `group` is every parse of one lemma AND one morph class — gender,
- * number and case variants merge, an infinitive and a participle do not.
+ * One expanded candidate: lemma, morph class, merged features, gloss layers,
+ * and a Pin button that binds this parse to the current occurrence only.
  */
-function candidateRow(group: Parse[], ctx: RenderCtx, showClass = false): El[] {
+function candidateRow(
+  group: Parse[],
+  ctx: RenderCtx,
+  showClass = false,
+  occ: OccCtx | null = null,
+  choice?: OccurrenceChoice,
+): El[] {
   const p = group[0];
   const row = el("div", "pcard cand-row");
+  const sig = groupSignature(group);
+  const pinned = !!choice?.parse && choice.parse === sig;
+  if (pinned) row.classList.add("is-pinned");
   const head = el("div", "cand-head");
   head.appendChild(el("span", "lemma", displayLemma(group)));
   // When the same lemma appears on another row in a different word class,
@@ -454,6 +577,20 @@ function candidateRow(group: Parse[], ctx: RenderCtx, showClass = false): El[] {
       }
     }
   }
+  if (occ) {
+    const pin = el("button", "pin-btn" + (pinned ? " is-on" : ""),
+      pinned ? "📌 Pinned" : "Pin") as HTMLButtonElement;
+    pin.type = "button";
+    pin.title = pinned
+      ? "Pinned for this occurrence — click to unpin"
+      : "Pin this parse for this occurrence";
+    pin.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (pinned) setOccurrence(occ.wk, occ.ref, occ.wi, { parse: undefined });
+      else setOccurrence(occ.wk, occ.ref, occ.wi, { parse: sig, lemma: displayLemma(group) });
+    });
+    head.appendChild(pin);
+  }
   row.appendChild(head);
   const feats = mergeFeatures(group).join(" · ");
   if (feats) {
@@ -461,7 +598,7 @@ function candidateRow(group: Parse[], ctx: RenderCtx, showClass = false): El[] {
     featsEl.title = featsTitle(feats);
     row.appendChild(featsEl);
   }
-  row.append(...glossNodes(glossLookup(ctx.gloss, p.l), true));
+  row.append(...glossNodes(glossLookup(ctx.gloss, p.l), p.l, occ, choice));
   return [row];
 }
 
@@ -486,9 +623,17 @@ function particleRow(words: string[]): El | null {
   return row.childElementCount ? row : null;
 }
 
-function parseCard(group: Parse[], ctx: RenderCtx, col: El): void {
+function parseCard(
+  group: Parse[],
+  ctx: RenderCtx,
+  col: El,
+  occ: OccCtx | null = null,
+  choice?: OccurrenceChoice,
+): void {
   const p = group[0];
   const card = el("div", "pcard");
+  const sig = groupSignature(group);
+  if (choice?.parse && choice.parse === sig) card.classList.add("is-pinned");
   const head = el("div", "cand-head");
   head.appendChild(el("span", "lemma", displayLemma(group)));
   card.appendChild(head);
@@ -498,9 +643,9 @@ function parseCard(group: Parse[], ctx: RenderCtx, col: El): void {
     featsEl.title = featsTitle(feats);
     card.appendChild(featsEl);
   }
-  const nodes = glossNodes(glossLookup(ctx.gloss, p.l), false);
-  // Always emit the node so the hide-gloss toggle and the card height stay
-  // predictable; only the text is conditional.
+  const nodes = glossNodes(glossLookup(ctx.gloss, p.l), p.l, occ, choice);
+  // Always emit a gloss node so the hide-gloss density and the card height
+  // stay predictable; only the displayed layers are conditional.
   if (nodes.length) card.append(...nodes);
   else card.appendChild(el("div", "gloss gloss-missing", ""));
   col.appendChild(card);
@@ -691,9 +836,10 @@ export function renderUnits(
     head.appendChild(actions);
     row.appendChild(head);
 
-    const greek = el("div", "greek-line");
+    // Word groups: Greek word + parse card + gloss are ONE flex item so a
+    // column can never be orphaned on the next row (see style.css).
+    const greek = el("div", "greek-line word-groups");
     greek.setAttribute("lang", "grc");
-    const parseRow = el("div", "parse-row");
 
     // unit-initial person name => speaker label (first 1-2 TitleCase pers words)
     // Render speakerSpan as colored label with hashColor, EXCLUDE from parse lookup
@@ -701,7 +847,7 @@ export function renderUnits(
     const speakerWords = unit.words.slice(0, spkCount);
     const restWords = unit.words.slice(spkCount);
     if (speakerWords.length) {
-      speakerWords.forEach((w, idx) => {
+      speakerWords.forEach((w) => {
         const parses = ctx.morph.get(stripAccents(w)) ?? [];
         const hit = parses.find((p) => isPersonParse(p));
         const canonical = stripAccents(hit?.l || w);
@@ -710,9 +856,9 @@ export function renderUnits(
         // speaker is NOT given a parse card and is not interactive as normal word
         const label = el("span", `w speaker spk-${col}`, w);
         label.title = `speaker: ${hit?.l || w}`;
-        // distinguish from normal w: no click handler, no parse column
-        greek.appendChild(label);
-        if (idx < speakerWords.length - 1) greek.appendChild(document.createTextNode(" "));
+        const sgroup = el("span", "wgroup speaker-group");
+        sgroup.appendChild(label);
+        greek.appendChild(sgroup);
       });
       // In editions that set a speaker on its OWN unit — Aeschylus' Agamemnon
       // opens with the bare "Φύλαξ" and the first line of his speech as the
@@ -721,20 +867,29 @@ export function renderUnits(
       if (speakerWords.length && !restWords.length) {
         greek.appendChild(el("span", "speaker-role", "— speaker"));
       }
-      if (restWords.length) greek.appendChild(document.createTextNode(" "));
     }
 
     const wordOffset = unit.words.length - restWords.length;
+    const wk = currentConcordWorkKey ?? "";
     restWords.forEach((w, i) => {
       const tokenIdx = wordOffset + i;
       const parses = ctx.morph.get(stripAccents(w)) ?? [];
+      const group = el("span", "wgroup");
+      group.dataset.wi = String(tokenIdx);
       const span = el("span", "w", w);
       span.tabIndex = 0;
       span.setAttribute("role", "button");
       span.setAttribute("aria-label", `Word details: ${w}`);
       span.dataset.stripped = stripAccents(w); // vocab book key
-      const col = parseCards(w, ctx);
+      const occ: OccCtx = { wk, ref: unit.ref ?? "", wi: tokenIdx };
+      const col = parseCards(w, ctx, occ);
       col.lang = "en";
+      const card = el("span", "wcard parse-row");
+      card.appendChild(col);
+      group.appendChild(span);
+      group.appendChild(card);
+      const lemmaEl = col.querySelector(".lemma");
+      if (lemmaEl?.textContent) group.dataset.lemma = lemmaEl.textContent;
       // Expand on click only when the LEMMAS differ — a word with four
       // gender-split parses of one lemma has nothing to compare.
       const many = lemmaCount(parses) > 1;
@@ -756,11 +911,7 @@ export function renderUnits(
       });
       // double-click keeps the full side panel too (no-op if already open)
       span.addEventListener("dblclick", () => openPanel(span, w, ctx, unit.ref ?? "", tokenIdx));
-      greek.appendChild(span);
-      if (i < restWords.length - 1) {
-        greek.appendChild(document.createTextNode(" "));
-      }
-      parseRow.appendChild(col);
+      greek.appendChild(group);
     });
 
     row.appendChild(greek);
@@ -782,7 +933,7 @@ export function renderUnits(
           const scan = scansionForUnit(greek, unit.words, raw, unit.ref);
           // visibility controlled by body.show-prosody; alignment deferred to
           // the prosody-toggle/observer passes (element is display:none now)
-          if (scan) row.appendChild(scan);
+          if (scan) attachScansionToGroups(row, scan);
         }
         if (meter) {
           const note = el("div", "scansion-note meter-note", meterNote(meter));
@@ -791,9 +942,7 @@ export function renderUnits(
       }
     }
 
-    row.appendChild(parseRow);
     container.appendChild(row);
-    registerForReflow(row);
   });
   applyClasses(); // vocab dimming + stats chip for the freshly rendered page
   if (isProsodyEnabled()) {
@@ -855,15 +1004,66 @@ function alignScansionContainer(scan: El, greek: El): boolean {
   return true;
 }
 
-/** Align every visible scansion row against its Greek line. */
+/** Distribute one unit's scansion symbols into its word groups so each
+ *  word carries its own quantity marks (wrapping follows the flex layout). */
+function attachScansionToGroups(row: El, scan: El): void {
+  const groups = Array.from(row.querySelectorAll<HTMLElement>(".wgroup"));
+  if (!groups.length) { row.appendChild(scan); return; }
+  const syms = Array.from(scan.querySelectorAll<HTMLElement>(".scan-u, .scan-pipe"));
+  if (!syms.length) { row.appendChild(scan); return; }
+  const byWord = new Map<number, HTMLElement[]>();
+  for (const su of syms) {
+    const w = Number(su.dataset.w ?? su.dataset.wi ?? -1);
+    const arr = byWord.get(w);
+    if (arr) arr.push(su);
+    else byWord.set(w, [su]);
+  }
+  const approx = scan.dataset.approx === "1";
+  for (const [w, arr] of byWord) {
+    const group = groups[w];
+    if (!group) continue;
+    let ws = group.querySelector<HTMLElement>(":scope > .wscan");
+    if (!ws) {
+      ws = el("span", "wscan");
+      const card = group.querySelector<HTMLElement>(":scope > .wcard");
+      group.insertBefore(ws, card);
+    }
+    if (approx) ws.dataset.approx = "1";
+    for (const su of arr) ws.appendChild(su);
+  }
+  scan.remove();
+}
+
+/** Pin each syllable symbol to its syllable's measured box inside the group. */
 export function alignAllScansions(): void {
   document.querySelectorAll<HTMLElement>(".line, .prose-unit").forEach((row) => {
+    // new word-group layout: scansion lives inside each group
+    row.querySelectorAll<HTMLElement>(".wgroup > .wscan").forEach((ws) => {
+      const group = ws.parentElement as HTMLElement;
+      const w = group.querySelector<HTMLElement>(":scope > .w");
+      if (!w || ws.getClientRects().length === 0) return;
+      const syms = Array.from(ws.querySelectorAll<HTMLElement>(".scan-u"));
+      if (!syms.length) return;
+      if (syms[0].hasAttribute("data-sy")) {
+        const boxes = new Map<string, DOMRect>();
+        w.querySelectorAll<HTMLElement>(".syl").forEach((sy) => {
+          if (sy.dataset.sy) boxes.set(sy.dataset.sy, sy.getBoundingClientRect());
+        });
+        for (const su of syms) {
+          const box = boxes.get(su.dataset.sy ?? "");
+          if (box) su.style.width = `${box.width}px`;
+        }
+      } else {
+        const wr = w.getBoundingClientRect();
+        for (const su of syms) su.style.width = `${wr.width}px`;
+      }
+    });
     const scan = row.querySelector<HTMLElement>(":scope > .scansion");
     if (scan) {
       const greek = row.querySelector<HTMLElement>(":scope > .greek-line");
       if (greek) alignScansionContainer(scan, greek);
     }
-    // split (reflowed) rows: one scansion per visual-line block
+    // legacy reflowed rows: one scansion per visual-line block
     row.querySelectorAll<HTMLElement>(".vline").forEach((b) => {
       const scanB = b.querySelector<HTMLElement>(":scope > .scansion");
       const greekB = b.querySelector<HTMLElement>(":scope > .greek-line");
@@ -885,17 +1085,11 @@ function bindScansionHooks(): void {
 }
 bindScansionHooks();
 
-/**
- * Inject missing scansion rows into already-rendered verse rows (rows painted
- * before prosody data arrived, e.g. page 1). Split rows are restored to flat
- * layout first so injection + repack produce one consistent structure;
- * repackAll() re-splits visible rows with their scans distributed.
- */
+/** Inject missing scansion marks into already-rendered verse rows. */
 export function ensureScansionDOM(): void {
   if (!currentProsodyWorkId || !isProsodyEnabled()) return;
-  let touched = false;
   document.querySelectorAll<HTMLElement>(".line").forEach((row, idx) => {
-    if (row.querySelector(".scansion")) return;
+    if (row.querySelector(".wscan") || row.querySelector(".scansion")) return;
     if (row.querySelector(".vline")) unsplitRow(row);
     const greek = row.querySelector<HTMLElement>(":scope > .greek-line");
     if (!greek) return;
@@ -908,7 +1102,6 @@ export function ensureScansionDOM(): void {
       if (isLyricMeter(meter)) note.dataset.meter = "lyric";
       if (greek.nextSibling) greek.parentNode?.insertBefore(note, greek.nextSibling);
       else greek.parentNode?.appendChild(note);
-      touched = true;
     };
     if (meter && isLyricMeter(meter)) {
       addMeterNote();
@@ -916,17 +1109,14 @@ export function ensureScansionDOM(): void {
     }
     const raw = getProsodyRaw(currentProsodyWorkId!, unitRef, idx);
     if (!raw) return;
-    const words = Array.from(greek.querySelectorAll<HTMLElement>(":scope > .w"))
+    const words = Array.from(greek.querySelectorAll<HTMLElement>(".w"))
       .map((s) => s.textContent ?? "");
     if (!words.length) return;
     const scan = scansionForUnit(greek, words, raw, ref);
     if (!scan) return;
-    if (greek.nextSibling) greek.parentNode?.insertBefore(scan, greek.nextSibling);
-    else greek.parentNode?.appendChild(scan);
+    attachScansionToGroups(row, scan);
     addMeterNote();
-    touched = true;
   });
-  if (touched) repackAll();
 }
 
 /* ---------------- speaker labels ---------------- */
@@ -1231,6 +1421,8 @@ function unsplitRow(row: El): void {
  *  card-bearing words are grouped; speaker labels ride in the first block. */
 function reflowRow(entry: ReflowEntry): void {
   const { row } = entry;
+  // Word-group layout (flex-wrap) wraps by itself; no reflow splitting.
+  if (row.querySelector(".word-groups")) return;
   const greek = row.querySelector(":scope > .greek-line") as El | null;
   const parseRow = row.querySelector(":scope > .parse-row") as El | null;
   if (!greek || !parseRow || row.querySelector(".vline")) return;
@@ -1350,6 +1542,11 @@ export const renderLines = renderUnits;
 
 export interface Controls {
   root: El;
+  addToggle(btn: HTMLElement): void;
+  addSearch(node: HTMLElement): void;
+  addMenuItem(node: HTMLElement): void;
+  setRange(text: string): void;
+  shadowSlot: El;
 }
 
 /** This bar's TTS status subscription (re-bound per renderControls call). */
@@ -1366,10 +1563,9 @@ export function zhTitleOf(work: unknown): string {
 }
 
 /**
- * Reader-header upgrade: swap the flat crumb ("Author, Title") for a compact
- * two-line stack with the SAME bilingual composition as the home catalog —
- * author line, then work line, each "Chinese · original" when Chinese exists.
- * No-op when the route changed mid-load or the bar was torn down.
+ * Reader-header upgrade: swap the flat crumb ("Author, Title") for the
+ * compact bilingual composition used across the app — "中文 · Original" in
+ * one line. No-op when the route changed mid-load or the bar was torn down.
  */
 function upgradeCrumbs(crumbs: El, catalog: Catalog): void {
   const hashAtCall = location.hash;
@@ -1382,168 +1578,297 @@ function upgradeCrumbs(crumbs: El, catalog: Catalog): void {
   if (!author || !work) return;
   if (!crumbs.isConnected || location.hash !== hashAtCall) return;
   crumbs.classList.add("bilingual");
-  const aLine = el("span", "crumb-zh",
-    author.nameZh ? `${author.nameZh} · ${author.name}` : author.name);
+  const a = author.nameZh ? `${author.nameZh} · ${author.name}` : author.name;
   const zh = zhTitleOf(work);
-  const wLine = el("span", "crumb-orig",
-    zh && zh !== work.title ? `${zh} · ${work.title}` : work.title);
-  crumbs.replaceChildren(aLine, wLine);
+  const w = zh && zh !== work.title ? `${zh} · ${work.title}` : work.title;
+  crumbs.replaceChildren(
+    el("span", "crumb-zh", a),
+    document.createTextNode(" / "),
+    el("span", "crumb-orig", w),
+  );
+}
+
+/* ---- compact toolbar primitives ---- */
+
+function closeAllMenus(except?: HTMLElement): void {
+  document.querySelectorAll<HTMLElement>(".controls .menu-pop").forEach((p) => {
+    if (p === except) return;
+    p.hidden = true;
+  });
+  document.querySelectorAll<HTMLButtonElement>(".controls .menu-btn").forEach((b) => {
+    const pop = b.parentElement?.querySelector<HTMLElement>(":scope > .menu-pop");
+    if (pop && pop !== except) b.setAttribute("aria-expanded", "false");
+  });
+}
+
+function menuWrap(
+  label: string,
+  cls = "",
+  opts: { id?: string; title?: string } = {},
+): { wrap: El; btn: HTMLButtonElement; pop: El } {
+  const wrap = el("div", `menu-wrap ${cls}`.trim());
+  const btn = el("button", "menu-btn", label) as HTMLButtonElement;
+  btn.type = "button";
+  btn.setAttribute("aria-haspopup", "true");
+  btn.setAttribute("aria-expanded", "false");
+  if (opts.id) btn.id = opts.id;
+  if (opts.title) btn.title = opts.title;
+  const pop = el("div", "menu-pop");
+  pop.hidden = true;
+  btn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const open = pop.hidden;
+    closeAllMenus(open ? pop : undefined);
+    pop.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    if (open) {
+      const first = pop.querySelector<HTMLElement>("button, input, select");
+      first?.focus({ preventScroll: true });
+    }
+  });
+  pop.addEventListener("click", (ev) => ev.stopPropagation());
+  wrap.append(btn, pop);
+  return { wrap, btn, pop };
+}
+
+function openInfoModal(title: string, body: El): void {
+  document.querySelector(".modal-backdrop")?.remove();
+  const backdrop = el("div", "modal-backdrop");
+  const card = el("div", "modal-card info-modal-card");
+  card.setAttribute("role", "dialog");
+  card.setAttribute("aria-modal", "true");
+  card.setAttribute("aria-label", title);
+  const h = el("h3", "info-modal-title", title);
+  const close = el("button", "close-btn info-modal-close", "×") as HTMLButtonElement;
+  close.type = "button";
+  close.setAttribute("aria-label", "Close");
+  const dismiss = (): void => { backdrop.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = (ev: KeyboardEvent): void => { if (ev.key === "Escape") { ev.preventDefault(); dismiss(); } };
+  close.addEventListener("click", dismiss);
+  backdrop.addEventListener("mousedown", (ev) => { if (ev.target === backdrop) dismiss(); });
+  document.addEventListener("keydown", onKey);
+  const content = el("div", "info-modal-body");
+  content.appendChild(body);
+  card.append(h, close, content);
+  backdrop.appendChild(card);
+  document.body.appendChild(backdrop);
+}
+
+export function openAboutWork(): void {
+  const slot = document.querySelector<HTMLElement>(".work-card-slot");
+  const card = slot?.firstElementChild;
+  const body = el("div", "about-work-body");
+  if (card) {
+    const clone = card.cloneNode(true) as HTMLElement;
+    clone.setAttribute("open", "");
+    body.appendChild(clone);
+  } else {
+    body.appendChild(el("p", "info-modal-p", "The work card for this text has not loaded yet."));
+  }
+  openInfoModal("About this work", body);
+}
+
+const SHORTCUTS: Array<[string, string]> = [
+  ["G", "Glosses on / off"],
+  ["M", "Morphology on / off"],
+  ["S", "Meter / scansion on / off"],
+  ["E", "English translation drawer"],
+  ["V", "Highlight unknown words"],
+  ["F", "Focus mode"],
+  ["/", "Search in this work"],
+  ["← / →", "Previous / next page"],
+  ["Shift", "Hold to reveal everything"],
+  ["Esc", "Close the top panel or menu"],
+];
+
+function shortcutsBody(): El {
+  const list = el("dl", "shortcut-list");
+  for (const [key, desc] of SHORTCUTS) {
+    list.appendChild(el("dt", "shortcut-key", key));
+    list.appendChild(el("dd", "shortcut-desc", desc));
+  }
+  return list;
 }
 
 export function renderControls(crumbsText: string, onBack: () => void): Controls {
   const bar = el("nav", "controls");
-  const back = el("button", undefined, "← Home");
+  bar.setAttribute("aria-label", "Reader controls");
+
+  /* ---- row 1: navigation, crumbs, pager range, search, menus ---- */
+  const rowMain = el("div", "controls-row controls-row-main");
+  const back = el("button", "ctl-back", "← Library") as HTMLButtonElement;
+  back.type = "button";
+  back.title = "Back to the library (catalog)";
   back.addEventListener("click", onBack);
-  bar.appendChild(back);
-  bar.appendChild(el("span", "crumbs", crumbsText));
-
+  rowMain.appendChild(back);
+  rowMain.appendChild(el("span", "crumbs", crumbsText));
+  const range = el("span", "range-label");
+  range.setAttribute("aria-live", "off");
+  rowMain.appendChild(range);
   const spacer = el("span", "spacer");
-  bar.appendChild(spacer);
+  rowMain.appendChild(spacer);
+  const findSlot = el("span", "find-slot");
+  rowMain.appendChild(findSlot);
 
-  let showGloss = !document.body.classList.contains("hide-gloss");
-  const tog = el("button", undefined, showGloss ? "Hide glosses" : "Show glosses");
-  tog.setAttribute("aria-pressed", String(showGloss));
-  const paintGloss = (): void => {
-    tog.textContent = showGloss ? "Hide glosses" : "Show glosses";
-    tog.setAttribute("aria-pressed", String(showGloss));
-  };
-  tog.addEventListener("click", () => {
-    showGloss = !showGloss;
-    document.body.classList.toggle("hide-gloss", !showGloss);
-    storage.setItem(PREF_HIDE_GLOSS, showGloss ? "0" : "1");
-    paintGloss();
-  });
-  bar.appendChild(tog);
-
-  // Parse-card visibility (reading mode): hiding the parse row leaves just
-  // the Greek + translation, and the choice persists across reloads.
-  let showParses = !document.body.classList.contains("hide-parses");
-  const parseTog = el("button", undefined, showParses ? "Hide parses" : "Show parses") as HTMLButtonElement;
-  parseTog.type = "button";
-  parseTog.title = "Show or hide the parse cards under every word";
-  const paintParse = (): void => {
-    parseTog.textContent = showParses ? "Hide parses" : "Show parses";
-    parseTog.setAttribute("aria-pressed", String(showParses));
-  };
-  parseTog.setAttribute("aria-pressed", String(showParses));
-  parseTog.addEventListener("click", () => {
-    showParses = !showParses;
-    document.body.classList.toggle("hide-parses", !showParses);
-    storage.setItem(PREF_HIDE_PARSES, showParses ? "0" : "1");
-    paintParse();
+  // Aa menu: text size + theme
+  const greekSize = () =>
+    parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue("--greek-size"),
+    ) || 1.5;
+  const setGreekSize = (rem: number): void => {
+    const clamped = Math.min(2.4, Math.max(0.9, rem));
+    document.documentElement.style.setProperty("--greek-size", `${clamped.toFixed(2)}rem`);
+    storage.setItem(PREF_GREEK_SIZE, clamped.toFixed(2));
     onReflowResize();
-  });
-  bar.appendChild(parseTog);
+  };
+  const aa = menuWrap("Aa", "aa-menu", { title: "Text size and theme" });
+  const sizeRow = el("div", "menu-row menu-size-row");
+  const minus = el("button", "menu-item menu-size", "A−") as HTMLButtonElement;
+  const plus = el("button", "menu-item menu-size", "A+") as HTMLButtonElement;
+  minus.type = plus.type = "button";
+  minus.title = "Smaller Greek text";
+  plus.title = "Larger Greek text";
+  minus.addEventListener("click", () => setGreekSize(greekSize() - 0.15));
+  plus.addEventListener("click", () => setGreekSize(greekSize() + 0.15));
+  sizeRow.append(minus, plus);
+  aa.pop.append(sizeRow, themeControl());
 
-  // Expand/collapse: ONE stateful button, not two. Two separate buttons can
-  // never show which state you are in, so pressing either looked like a no-op
-  // — pressing "Expand all" twice did nothing, which reads as broken. The
-  // label and aria-pressed track the real state instead.
-  const expToggle = el("button", undefined, "Expand all") as HTMLButtonElement;
+  // Vocab menu
+  const vocab = menuWrap("Vocab", "vocab-menu", { title: "Known-word tools" });
+  for (const item of vocabMenuItems()) vocab.pop.appendChild(item);
+
+  // Help menu
+  const help = menuWrap("Help", "help-menu", { title: "Help and grammar" });
+  const grammarBtn = el("button", "menu-item code-help-btn", "Grammar ?") as HTMLButtonElement;
+  grammarBtn.type = "button";
+  grammarBtn.title = "Explain the grammar abbreviations under each word";
+  grammarBtn.addEventListener("click", () => { closeAllMenus(); openGrammarHelp(); });
+  const aboutBtn = el("button", "menu-item", "About this work") as HTMLButtonElement;
+  aboutBtn.type = "button";
+  aboutBtn.title = "Open the work card for this text";
+  aboutBtn.addEventListener("click", () => { closeAllMenus(); openAboutWork(); });
+  const howBtn = el("button", "menu-item", "How to read") as HTMLButtonElement;
+  howBtn.type = "button";
+  howBtn.addEventListener("click", () => {
+    closeAllMenus();
+    const p = el("p", "info-modal-p",
+      "Read the Greek first; each word's lemma, grammar and dictionary gloss stay underneath it. " +
+      "Select a word for details. + shows alternative analyses, not certainty. " +
+      "Hover any word to see its lemma, parse and gloss highlighted together. " +
+      "Use the Density sliders to control how much gloss and morphology text shows.");
+    openInfoModal("How to read", p);
+  });
+  const keysBtn = el("button", "menu-item", "Keyboard shortcuts") as HTMLButtonElement;
+  keysBtn.type = "button";
+  keysBtn.addEventListener("click", () => { closeAllMenus(); openInfoModal("Keyboard shortcuts", shortcutsBody()); });
+  help.pop.append(grammarBtn, aboutBtn, howBtn, keysBtn);
+
+  // AI menu: the settings gear + profile selector are placed into aiSlot by llm-panel
+  const ai = menuWrap("AI", "ai-menu", { title: "AI settings" });
+  const aiSlot = el("div", "ai-menu-slot");
+  const aiHint = el("p", "menu-hint",
+    "Optional: word / sentence disambiguation, syntax notes and passage translation with your own key.");
+  ai.pop.append(aiSlot, aiHint);
+
+  // More menu: expand all + slots for syntax/lexicon
+  const more = menuWrap("⋯", "more-menu", { title: "More tools" });
+  const expToggle = el("button", "menu-item", "Expand all") as HTMLButtonElement;
   expToggle.type = "button";
-  expToggle.title = "Show every candidate parse (key: E)";
+  expToggle.id = "ctl-expand";
+  expToggle.title = "Show every candidate parse (Shift+E)";
   const paintExpand = (): void => {
     const on = isAnyExpanded();
     expToggle.textContent = on ? "Collapse all" : "Expand all";
     expToggle.setAttribute("aria-pressed", String(on));
     expToggle.classList.toggle("is-on", on);
-    expToggle.title = on
-      ? "Back to the best parse per word (key: E)"
-      : "Show every candidate parse (key: E)";
   };
   expToggle.addEventListener("click", () => {
     if (isAnyExpanded()) collapseAll();
     else expandAll();
     paintExpand();
   });
-  // The E key toggles too, so the button has to follow it.
   onExpansionChange(paintExpand);
   paintExpand();
-  bar.appendChild(expToggle);
+  const lexItem = lexiconButton("Lexicon");
+  lexItem.className = "menu-item";
+  more.pop.append(expToggle, lexItem);
 
-  // vocabulary book: mode toggle group, stats chip, bulk page marking
-  bar.appendChild(toolbarControls());
-  attachChip(bar);
+  rowMain.append(aa.wrap, vocab.wrap, help.wrap, ai.wrap, more.wrap);
 
-  // starred lines panel (list lives in bookmarks.ts)
-  const starTitles = new Map<string, string>();
-  loadCatalog().then((catalog) => {
-    for (const author of catalog.authors) {
-      for (const w of author.works) {
-        starTitles.set(`${author.tlg}/${w.id}`, w.title);
-        starTitles.set(`${author.tlg}--${w.id}`, w.title);
-        if (!starTitles.has(w.id)) starTitles.set(w.id, w.title);
-      }
-    }
-    // bilingual header upgrade (no-op when the work has no titleZh)
-    upgradeCrumbs(bar.querySelector<HTMLElement>(".crumbs")!, catalog);
-  }).catch(() => {});
-  const starsBtn = el("button", undefined, "★ Saved") as HTMLButtonElement;
-  starsBtn.type = "button";
-  starsBtn.title = "Bookmarked lines";
-  starsBtn.addEventListener("click", () => openStarPanel(starTitles));
-  bar.appendChild(starsBtn);
+  /* ---- row 2: reading-assistance toggles (fixed labels) ---- */
+  const rowToggles = el("div", "controls-row controls-row-toggles");
 
-  // --- TTS global toggle: ONE button, state-labelled ----------------
-  // ▶ Play (idle) ↔ ⏸ Pause (playing) ↔ ▶ Resume (paused). Stop was removed:
-  // pausing covers the toolbar need, and any per-unit 🔊 click restarts from
-  // scratch, so a dedicated Stop button had no job left.
+  const glossTog = el("button", "ctl-toggle", "Glosses") as HTMLButtonElement;
+  glossTog.type = "button";
+  glossTog.id = "ctl-glosses";
+  glossTog.title = "Toggle glosses (G)";
+  const paintGloss = (): void => {
+    const on = glossDensity() > 0;
+    glossTog.setAttribute("aria-pressed", String(on));
+    glossTog.classList.toggle("is-on", on);
+  };
+  glossTog.addEventListener("click", () => { toggleGlosses(); paintGloss(); });
+  paintGloss();
+
+  const morphTog = el("button", "ctl-toggle", "Morphology") as HTMLButtonElement;
+  morphTog.type = "button";
+  morphTog.id = "ctl-morphology";
+  morphTog.title = "Toggle morphology cards (M)";
+  const paintMorph = (): void => {
+    const on = morphDensity() > 0;
+    morphTog.setAttribute("aria-pressed", String(on));
+    morphTog.classList.toggle("is-on", on);
+  };
+  morphTog.addEventListener("click", () => { toggleMorphology(); paintMorph(); });
+  paintMorph();
+  onDensityChange(() => { paintGloss(); paintMorph(); });
+
+  const toggleSlot = el("span", "toggle-slot");
   const ttsStatus = el("span", "tts-status");
   ttsStatus.setAttribute("aria-live", "polite");
-  const ttsToggle = el("button", undefined, "▶ Play") as HTMLButtonElement;
+  const ttsToggle = el("button", "ctl-toggle", "Play") as HTMLButtonElement;
   ttsToggle.type = "button";
-  const updateTTSButtons = (): void => {
+  ttsToggle.id = "ctl-play";
+  const paintPlay = (): void => {
     const s = getTTSStatus();
-    if (s === "playing") {
-      ttsToggle.textContent = "⏸ Pause";
-      ttsToggle.disabled = false;
-      ttsToggle.title = "Pause playback";
-      ttsStatus.textContent = "playing…";
-    } else if (s === "paused") {
-      ttsToggle.textContent = "▶ Resume";
-      ttsToggle.disabled = false;
-      ttsToggle.title = "Resume playback";
-      ttsStatus.textContent = "paused";
-    } else if (s === "loading") {
-      ttsToggle.textContent = "⏳ Loading";
+    const on = s === "playing" || s === "loading";
+    ttsToggle.setAttribute("aria-pressed", String(on));
+    ttsToggle.classList.toggle("is-on", on);
+    if (s === "loading") {
       ttsToggle.disabled = true;
       ttsStatus.textContent = "loading voice…";
+      ttsToggle.title = "Loading voice…";
     } else if (s === "error") {
-      ttsToggle.textContent = "▶ Play";
       ttsToggle.disabled = false;
       ttsStatus.textContent = "TTS error";
+      ttsToggle.title = "Play all visible Greek (espeak-ng grc)";
+    } else if (s === "playing") {
+      ttsToggle.disabled = false;
+      ttsStatus.textContent = "playing…";
+      ttsToggle.title = "Pause playback";
+    } else if (s === "paused") {
+      ttsToggle.disabled = false;
+      ttsStatus.textContent = "paused";
+      ttsToggle.title = "Resume playback";
     } else {
-      ttsToggle.textContent = "▶ Play";
       ttsToggle.disabled = false;
       ttsStatus.textContent = "";
-      ttsStatus.title = "";
       ttsToggle.title = "Play all visible Greek (espeak-ng grc, reconstr. ancient)";
     }
   };
-  // multi-listener TTS bus: drop this bar's previous subscription (route
-  // re-render) before adding the fresh one, then keep the unsubscriber
   ttsUiUnsub?.();
   ttsUiUnsub = onTTSStatus((s, msg) => {
-    if (s === "error" && msg) {
-      ttsStatus.textContent = msg.slice(0, 40);
-    }
-    updateTTSButtons();
+    if (s === "error" && msg) ttsStatus.textContent = msg.slice(0, 40);
+    paintPlay();
   });
   ttsToggle.addEventListener("click", () => {
     const s = getTTSStatus();
     if (s === "playing") { pauseTTS(); return; }
     if (s === "paused") { resumeTTS(); return; }
-    if (s === "loading") return; // button is disabled anyway
-    // idle / error: start playing the visible Greek from the top.
-    // Interacting with the toolbar cancels per-unit playback entirely.
-    document
-      .querySelectorAll<HTMLElement>(".tts-speaking")
-      .forEach((r) => markSpeaking(r, false));
+    if (s === "loading") return;
+    document.querySelectorAll<HTMLElement>(".tts-speaking").forEach((r) => markSpeaking(r, false));
     document.querySelectorAll<HTMLButtonElement>(".tts-unit-btn").forEach((b) => {
-      if (b.textContent === "⏹") {
-        b.textContent = "🔊";
-        b.classList.remove("tts-loading");
-      }
+      if (b.textContent === "⏹") { b.textContent = "🔊"; b.classList.remove("tts-loading"); }
     });
     const rows = Array.from(document.querySelectorAll<HTMLElement>(".line, .prose-unit"));
     const texts: string[] = [];
@@ -1555,65 +1880,169 @@ export function renderControls(crumbsText: string, onBack: () => void): Controls
         .trim();
       if (ws) texts.push(ws);
     }
-    if (!texts.length) {
-      ttsStatus.textContent = "No Greek to speak";
-      return;
-    }
+    if (!texts.length) { ttsStatus.textContent = "No Greek to speak"; return; }
     void speakQueue(texts).catch(() => {});
   });
-  updateTTSButtons();
-  bar.appendChild(ttsToggle);
-  bar.appendChild(ttsStatus);
+  paintPlay();
 
-  // TTS speed: espeak-ng -s scales around 175 wpm; persisted across reloads.
-  const rateSel = el("select", "tts-rate") as HTMLSelectElement;
-  rateSel.title = "Speech speed";
-  rateSel.setAttribute("aria-label", "Speech speed");
-  for (const r of TTS_RATES) {
-    const opt = document.createElement("option");
-    opt.value = String(r.value);
-    opt.textContent = r.label;
-    rateSel.appendChild(opt);
-  }
-  rateSel.value = String(getTtsRate());
-  rateSel.addEventListener("change", () => setTtsRate(Number(rateSel.value)));
-  bar.appendChild(rateSel);
-
-  bar.appendChild(lexiconButton());
-
-  const greekSize = () =>
-    parseFloat(
-      getComputedStyle(document.documentElement).getPropertyValue("--greek-size"),
-    ) || 1.35;
-  const setGreekSize = (rem: number) => {
-    const clamped = Math.min(2.4, Math.max(0.9, rem));
-    document.documentElement.style.setProperty("--greek-size", `${clamped.toFixed(2)}rem`);
-    storage.setItem(PREF_GREEK_SIZE, clamped.toFixed(2));
+  // Density menu: two independent 0..5 sliders
+  const dens = menuWrap("Density", "density-menu", { title: "Gloss and morphology density" });
+  dens.pop.classList.add("density-pop");
+  const makeSlider = (
+    label: string,
+    get: () => number,
+    set: (n: number) => void,
+  ): { row: El; input: HTMLInputElement; out: El; sync: () => void } => {
+    const row = el("label", "density-row");
+    const name = el("span", "density-name", label);
+    const input = el("input", "density-range") as HTMLInputElement;
+    input.type = "range";
+    input.min = "0";
+    input.max = "5";
+    input.step = "1";
+    input.setAttribute("aria-label", `${label} density`);
+    const out = el("span", "density-val", String(get()));
+    const sync = (): void => {
+      input.value = String(get());
+      out.textContent = String(get());
+    };
+    input.addEventListener("input", () => {
+      set(Number(input.value));
+      out.textContent = input.value;
+    });
+    row.append(name, input, out);
+    return { row, input, out, sync };
   };
-  const minus = el("button", undefined, "A−");
-  minus.addEventListener("click", () => {
-    setGreekSize(greekSize() - 0.15);
-    onReflowResize(); // glyph widths changed → re-pack visual lines
-  });
-  const plus = el("button", undefined, "A+");
-  plus.addEventListener("click", () => {
-    setGreekSize(greekSize() + 0.15);
-    onReflowResize();
-  });
-  bar.appendChild(minus);
-  bar.appendChild(plus);
+  const gSlider = makeSlider("Glosses", glossDensity, (n) => setGlossDensity(n));
+  const mSlider = makeSlider("Morphology", morphDensity, (n) => setMorphDensity(n));
+  dens.pop.append(gSlider.row, mSlider.row);
+  const legend = el("p", "density-legend",
+    "0 off · 1 unknown only · 2 basic · 3 compact senses · 4 all · 5 full");
+  dens.pop.appendChild(legend);
+  onDensityChange(() => { gSlider.sync(); mSlider.sync(); });
 
-  const codesBtn = el("button", "code-help-btn", "Grammar ?") as HTMLButtonElement;
-  codesBtn.type = "button";
-  codesBtn.title = "Explain the grammar abbreviations under each word";
-  codesBtn.setAttribute("aria-label", "Grammar codes help");
-  codesBtn.addEventListener("click", () => openGrammarHelp());
-  bar.appendChild(codesBtn);
+  const chipHost = el("span", "chip-host");
+  attachChip(chipHost);
 
-  bar.appendChild(themeControl());
+  const starsBtn = el("button", "ctl-btn", "★ Saved") as HTMLButtonElement;
+  starsBtn.type = "button";
+  starsBtn.title = "Bookmarked lines";
+  const starTitles = new Map<string, string>();
+  loadCatalog().then((catalog) => {
+    for (const author of catalog.authors) {
+      for (const w of author.works) {
+        starTitles.set(`${author.tlg}/${w.id}`, w.title);
+        starTitles.set(`${author.tlg}--${w.id}`, w.title);
+        if (!starTitles.has(w.id)) starTitles.set(w.id, w.title);
+      }
+    }
+    upgradeCrumbs(bar.querySelector<HTMLElement>(".crumbs")!, catalog);
+  }).catch(() => {});
+  starsBtn.addEventListener("click", () => openStarPanel(starTitles));
 
-  return { root: bar };
+  rowToggles.append(glossTog, morphTog, toggleSlot, ttsToggle, ttsStatus,
+    dens.wrap, featureHighlightControl(), chipHost, starsBtn);
+
+  bar.append(rowMain, rowToggles);
+  document.addEventListener("click", () => closeAllMenus());
+
+  const controls: Controls = {
+    root: bar,
+    addToggle(btn: HTMLElement): void {
+      btn.classList.add("ctl-toggle");
+      toggleSlot.appendChild(btn);
+    },
+    addSearch(node: HTMLElement): void {
+      findSlot.appendChild(node);
+    },
+    addMenuItem(node: HTMLElement): void {
+      node.classList.add("menu-item");
+      more.pop.appendChild(node);
+    },
+    setRange(text: string): void {
+      range.textContent = text;
+    },
+    shadowSlot: toggleSlot,
+  };
+  return controls;
 }
+
+/* ---------------- hover linkage & feature highlighting ---------------- */
+
+let hoveredGroup: HTMLElement | null = null;
+
+function setHoveredGroup(group: HTMLElement | null): void {
+  if (group === hoveredGroup) return;
+  document.querySelectorAll(".wgroup.hl").forEach((g) => g.classList.remove("hl"));
+  document.querySelectorAll(".wgroup.same-lemma").forEach((g) => g.classList.remove("same-lemma"));
+  hoveredGroup = group;
+  if (!group) return;
+  group.classList.add("hl");
+  const lemma = group.dataset.lemma;
+  if (!lemma) return;
+  document.querySelectorAll<HTMLElement>(".wgroup").forEach((g) => {
+    if (g !== group && g.dataset.lemma === lemma) g.classList.add("same-lemma");
+  });
+}
+
+document.addEventListener("mouseover", (ev) => {
+  const t = ev.target as HTMLElement | null;
+  const group = t?.closest?.<HTMLElement>(".wgroup") ?? null;
+  if (group) setHoveredGroup(group);
+});
+document.addEventListener("mouseout", (ev) => {
+  const t = ev.target as HTMLElement | null;
+  const group = t?.closest?.<HTMLElement>(".wgroup");
+  if (!group) return;
+  const to = (ev as MouseEvent).relatedTarget as HTMLElement | null;
+  if (to && group.contains(to)) return;
+  const nextGroup = to?.closest?.<HTMLElement>(".wgroup") ?? null;
+  if (nextGroup) setHoveredGroup(nextGroup);
+  else if (hoveredGroup === group) setHoveredGroup(null);
+});
+
+function clearFeatureHighlight(): void {
+  document.querySelectorAll(".wgroup.fh-hit, .wgroup.fh-ambig")
+    .forEach((g) => g.classList.remove("fh-hit", "fh-ambig"));
+  document.querySelectorAll(".feats.fh-feat")
+    .forEach((g) => g.classList.remove("fh-feat"));
+}
+
+/** Mark every loaded word whose top parse (solid) or a lower-ranked candidate
+ *  (dashed) carries the selected feature. */
+export function applyFeatureHighlight(): void {
+  clearFeatureHighlight();
+  const sel = getFeatureSelection();
+  if (!sel || !currentCtx) return;
+  const ctx = currentCtx;
+  document.querySelectorAll<HTMLElement>(".wgroup").forEach((group) => {
+    const w = group.querySelector<HTMLElement>(":scope > .w:not(.speaker)");
+    if (!w) return;
+    const key = w.dataset.stripped ?? "";
+    const parses = ctx.morph.get(key);
+    if (!parses?.length) return;
+    const order = rankParses(parses, key, ctx);
+    const top = parses[order[0]];
+    const rest = order.slice(1).map((i) => parses[i]);
+    if (top && parseHasFeature(top, sel)) group.classList.add("fh-hit");
+    else if (rest.some((p) => parseHasFeature(p, sel))) group.classList.add("fh-ambig");
+    if (sel.kind !== "pos") {
+      group.querySelectorAll<HTMLElement>(".feats").forEach((fe) => {
+        const toks = (fe.textContent ?? "").split(/[\s·]+/);
+        if (toks.includes(sel.value)) fe.classList.add("fh-feat");
+      });
+    }
+  });
+}
+
+onFeatureHighlightChange(() => applyFeatureHighlight());
+onDensityChange(() => {
+  if (currentCtx) rerenderAll();
+  applyFeatureHighlight();
+});
+onOccurrenceChange(() => {
+  if (currentCtx) rerenderAll();
+});
 
 /* ---------------- side panel ---------------- */
 
@@ -1708,7 +2137,7 @@ function highlightSyntax(ref: string, idx: number): void {
       `#app [data-unit-ref="${CSS.escape(unit.ref)}"]`));
     for (const row of rows) {
       const spans = Array.from(row.querySelectorAll<HTMLElement>(
-        ":scope > .greek-line > .w"));
+        ".greek-line .w"));
       unit.tokens.forEach((tok, i) => {
         const span = spans[i];
         if (!span) return;

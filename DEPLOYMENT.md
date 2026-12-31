@@ -108,6 +108,25 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-31 11:40 CST: Desktop reading-experience overhaul from Tenghu's
+  2026-12-31 review: compact sticky toolbar (78px, two fixed-label rows —
+  Glosses / Morphology / English / Meter / Play; Aa, Vocab, Help, AI, More,
+  Density, Highlight menus; collapses to one 42px row on scroll), indivisible
+  word groups (Greek word + parse card + gloss as one flex item; no more
+  orphaned parse cards), independent Glosses/Morphology density sliders
+  (0..5, persisted, CSS-revealed sense layers), hover word ↔ card ↔ gloss
+  linkage + reading ruler, keyboard shortcuts (G/M/S/E/V/F, /, ←/→, Esc),
+  hold-Shift reveal-all, per-occurrence sense choice and parse pinning
+  (localStorage keyed work@line#occurrence), morphological feature
+  highlighting across loaded text (solid top-parse hits, dashed ambiguous
+  candidates), per-line action buttons fade in on hover, and optional AI
+  disambiguation/syntax/translation map with local cache + edit/undo.
+  Checks: `npx tsc --noEmit`, unit suites (find-text, merge-features,
+  morph-help, translation-align, unit-notes), `npx vite build`, Playwright
+  probes at 1280×800 (toolbar 78px, toggle no-reflow, group integrity,
+  density sliders, hover, keys, Shift, feature highlight, pin/sense
+  persistence, scansion inside groups, dark theme, AI block).
+
 - 2026-12-30 22:20 CST: Pushed home lemma-concordance search + personal
   unit notes: Greek/Beta queries in the home search now also resolve as a
   lemma against `public/data/concord/` (accent-folded fallback) and show the

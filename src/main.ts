@@ -4,7 +4,7 @@ import { loadCatalog, loadPart, type CatalogAuthor, type CatalogWork, type Unit 
 import { findMatches, type TextMatch } from "./find-text";
 import { genreFor, hidePanel, mergeCtx, prepare, refreshParses, renderControls, renderUnits,
   setProsodyWorkId, setMeterWorkKey, setConcordWorkKey, ensureScansionDOM, alignAllScansions,
-  type RenderCtx } from "./render";
+  openAboutWork, type RenderCtx } from "./render";
 import { createProsodyToggle, loadProsody } from "./prosody";
 import { closeTranslation, openTranslation } from "./translation";
 import { loadParticles } from "./particles";
@@ -22,6 +22,8 @@ import { renderHome } from "./home";
 import { continueReadingSection, saveRecent, setFocusedRef, setUnitContext } from "./bookmarks";
 import { stopTTS } from "./tts";
 import { topOpenLayer } from "./overlay-stack";
+import { setHoldAll } from "./reading-prefs";
+import { applyClasses, getMode, setMode } from "./vocab";
 
 const app = document.getElementById("app")!;
 const PAGE_SIZE = 30;
@@ -118,6 +120,8 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     heading.appendChild(node("span", "reader-title-orig", work.title));
   }
   const help = node("p", "reader-guide", "Read the Greek first; each word’s lemma, grammar and dictionary gloss stay underneath it. Select a word for details. + shows alternative analyses, not certainty.");
+  heading.title = "About this work";
+  heading.addEventListener("click", () => openAboutWork());
   const body = node("div", "reader-body");
   const status = node("p", "reader-error");
   status.setAttribute("role", "status");
@@ -181,6 +185,8 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     info.textContent = busy ? "Loading page…"
       : `Units ${start.toLocaleString()}–${rendered.toLocaleString()} of ` +
         `${work.unitCount.toLocaleString()} · Page ${shown} of ${totalPages()}`;
+    controls.setRange(busy ? "…"
+      : `${rendered ? start.toLocaleString() : 0}–${rendered.toLocaleString()} / ${work.unitCount.toLocaleString()}`);
     prev.disabled = busy || shown <= 1;
     next.disabled = busy || atEnd || rendered >= work.unitCount;
     jump.disabled = busy;
@@ -188,9 +194,9 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     if (document.activeElement !== jump) jump.value = String(Math.max(1, shown));
     body.setAttribute("aria-busy", String(busy));
   };
-  const trBtn = node("button", "tr-toggle", "English ▭");
+  const trBtn = node("button", "tr-toggle", "English");
   trBtn.setAttribute("aria-pressed", "false");
-  trBtn.title = "Toggle the English translation drawer (key: T)";
+  trBtn.title = "Toggle the English translation drawer (key: E)";
   const renderedUnits = (): Unit[] => units.slice(windowStartUnit(), rendered);
   const refreshTranslation = async () => {
     const token = ++translationVersion;
@@ -211,20 +217,80 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     if (translationWanted) closeTranslation();
     else { translationWanted = true; void refreshTranslation(); }
   };
-  // Keyboard shortcut: T toggles the English translation drawer while reading
-  // (ignored while typing in a field). Escape is handled globally in main.ts.
+  // Keyboard shortcuts while reading (ignored while typing in a field).
+  // Escape is handled globally in main.ts. Hold Shift = temporarily show all.
+  const typingTarget = (event: KeyboardEvent): boolean => {
+    const t = event.target as HTMLElement | null;
+    if (!t) return false;
+    if (t.tagName === "TEXTAREA" || t.isContentEditable) return true;
+    if (t.tagName === "SELECT") return true;
+    if (t.tagName === "INPUT") {
+      const type = (t as HTMLInputElement).type;
+      return !["range", "checkbox", "radio", "button", "submit"].includes(type);
+    }
+    return false;
+  };
+  const clickControl = (id: string): void => {
+    document.getElementById(id)?.click();
+  };
   const onReaderKey = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key !== "t" && event.key !== "T") return;
-    const t = event.target as HTMLElement | null;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" ||
-      t.tagName === "SELECT" || t.isContentEditable)) return;
-    if (!trBtn.isConnected || trBtn.disabled) return;
-    event.preventDefault();
-    trBtn.click();
+    if (typingTarget(event)) return;
+    if (event.key === "Shift") {
+      if (!event.shiftKey) return;
+      setHoldAll(true);
+      return;
+    }
+    if (event.key === "g" || event.key === "G") {
+      event.preventDefault(); clickControl("ctl-glosses"); return;
+    }
+    if (event.key === "m" || event.key === "M") {
+      event.preventDefault(); clickControl("ctl-morphology"); return;
+    }
+    if (event.key === "s" || event.key === "S") {
+      event.preventDefault(); clickControl("ctl-meter"); return;
+    }
+    if ((event.key === "e" || event.key === "E" || event.key === "t" || event.key === "T") && !event.shiftKey) {
+      if (!trBtn.isConnected || trBtn.disabled) return;
+      event.preventDefault();
+      trBtn.click();
+      return;
+    }
+    if (event.key === "v" || event.key === "V") {
+      event.preventDefault();
+      setMode(getMode() === "highlight-unknown" ? "off" : "highlight-unknown");
+      applyClasses();
+      return;
+    }
+    if (event.key === "f" || event.key === "F") {
+      event.preventDefault();
+      document.body.classList.toggle("focus-mode");
+      return;
+    }
+    if (event.key === "/") {
+      event.preventDefault();
+      findInput.focus();
+      findInput.select();
+      return;
+    }
+    if (event.key === "ArrowLeft" || event.key === "PageUp") {
+      event.preventDefault();
+      void turnPage(-1);
+      return;
+    }
+    if (event.key === "ArrowRight" || event.key === "PageDown") {
+      event.preventDefault();
+      void turnPage(1);
+    }
   };
+  const onReaderKeyUp = (event: KeyboardEvent): void => {
+    if (event.key === "Shift") setHoldAll(false);
+  };
+  const onReaderBlur = (): void => setHoldAll(false);
   document.addEventListener("keydown", onReaderKey);
-  if (work.translation?.files.length || work.translations?.length) controls.root.appendChild(trBtn);
+  document.addEventListener("keyup", onReaderKeyUp);
+  window.addEventListener("blur", onReaderBlur);
+  if (work.translation?.files.length || work.translations?.length) controls.addToggle(trBtn);
 
   /* ---------------- find in this work ---------------- */
   // Searches every fetched unit accent-insensitively (find-text.ts) and jumps
@@ -243,7 +309,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   const findInfo = node("span", "find-info");
   findInfo.setAttribute("aria-live", "polite");
   findWrap.append(findInput, findNext, findInfo);
-  controls.root.appendChild(findWrap);
+  controls.addSearch(findWrap);
 
   let matches: TextMatch[] = [];
   let matchAt = 0;
@@ -258,7 +324,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     if (!row) return null;
     // Every word span in the line, in unit.words order (speaker labels come
     // first and keep class "w", so the index lines up exactly with the match).
-    const words = Array.from(row.querySelectorAll<HTMLElement>(".greek-line > .w"));
+    const words = Array.from(row.querySelectorAll<HTMLElement>(".greek-line .w"));
     const span = words[wordIdx] ?? null;
     if (!span) return null;
     span.classList.add("find-hit");
@@ -760,11 +826,20 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     }, 500);
   };
   window.addEventListener("scroll", onScroll, { passive: true });
+  const onCompactScroll = (): void => {
+    document.body.classList.toggle("toolbar-compact", window.scrollY > 70);
+  };
+  window.addEventListener("scroll", onCompactScroll, { passive: true });
   cleanup = () => {
     clearTimeout(saveTimer);
     window.removeEventListener("scroll", onScroll);
+    window.removeEventListener("scroll", onCompactScroll);
+    window.removeEventListener("blur", onReaderBlur);
+    document.body.classList.remove("toolbar-compact", "focus-mode");
     document.removeEventListener("tr-closed", onTrClosed);
     document.removeEventListener("keydown", onReaderKey);
+    document.removeEventListener("keyup", onReaderKeyUp);
+    setHoldAll(false);
     translationVersion++;
   };
   await Promise.all([loadParticles().catch(() => {}), loadMeters().catch(() => {}), loadNotes(tlg, work.id).catch(() => null)]);
@@ -813,10 +888,10 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   if (!current()) return;
   if (syntax?.units) {
     setCurrentSyntax(syntax);
-    controls.root.appendChild(createSyntaxToggle());
+    controls.addMenuItem(createSyntaxToggle());
   }
   if (!patterns?.size) return;
-  controls.root.appendChild(createProsodyToggle(work.id, tlg));
+  controls.addToggle(createProsodyToggle(work.id, tlg));
   // rows painted before data arrived (page 1) get their scans now
   ensureScansionDOM();
   requestAnimationFrame(() => alignAllScansions());

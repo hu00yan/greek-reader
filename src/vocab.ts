@@ -173,9 +173,56 @@ export function applyClasses(): void {
   document.body.classList.toggle("vocab-highlight", mode === "highlight-unknown");
   document.querySelectorAll<HTMLElement>(".greek-line .w:not(.speaker)").forEach((sp) => {
     const key = sp.dataset.stripped ?? "";
-    sp.classList.toggle("vk", mode === "highlight-unknown" && !!key && isKnown(key));
+    const known = !!key && isKnown(key);
+    sp.classList.toggle("vk", mode === "highlight-unknown" && known);
+    sp.closest(".wgroup")?.classList.toggle("is-known", known);
   });
   refreshChip();
+}
+
+/** Build the menu items for the compact Vocab drop-down (used by the
+ *  reading toolbar). Returns the buttons to append to a .menu-pop body. */
+export function vocabMenuItems(): El[] {
+  const out: El[] = [];
+  const hiBtn = el("button", "menu-item", "Highlight unknown") as HTMLButtonElement;
+  hiBtn.type = "button";
+  hiBtn.title = "Dim words you already know (V)";
+  const paintMode = (): void => {
+    hiBtn.setAttribute("aria-pressed", String(getMode() === "highlight-unknown"));
+    hiBtn.classList.toggle("is-on", getMode() === "highlight-unknown");
+  };
+  hiBtn.addEventListener("click", () => {
+    setMode(getMode() === "highlight-unknown" ? "off" : "highlight-unknown");
+    paintMode();
+    applyClasses();
+  });
+  paintMode();
+  out.push(hiBtn);
+
+  const markAll = el("button", "menu-item", "Mark page known") as HTMLButtonElement;
+  markAll.type = "button";
+  markAll.title = "Mark every word form on this page as known";
+  markAll.addEventListener("click", () => {
+    const forms = new Set<string>();
+    document
+      .querySelectorAll<HTMLElement>(".greek-line .w:not(.speaker)")
+      .forEach((sp) => {
+        const key = sp.dataset.stripped ?? "";
+        if (key && !isKnown(key)) forms.add(key);
+      });
+    confirmModal(forms.size, () => {
+      for (const f of forms) markKnown(f, undefined);
+      applyClasses();
+    });
+  });
+  out.push(markAll);
+
+  const listBtn = el("button", "menu-item", "Known list") as HTMLButtonElement;
+  listBtn.type = "button";
+  listBtn.title = "Review your known words";
+  listBtn.addEventListener("click", openVocabPanel);
+  out.push(listBtn);
+  return out;
 }
 
 /** Toggle group + bulk helper button; returns the root to append. */

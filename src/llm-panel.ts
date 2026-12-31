@@ -24,6 +24,9 @@ import {
   type PromptContext,
 } from "./llm";
 import { openSettings } from "./settings";
+import {
+  createAiAssistBlock, openAiActionMenu, type AiAction, type AiRequest,
+} from "./ai-assist";
 
 export function initLLM(): void {
   installGear();
@@ -92,10 +95,31 @@ function installGear(): void {
 function placeGearInControls(): void {
   const wrap = document.getElementById("ai-gear-wrap");
   if (!wrap) return;
+  const slot = document.querySelector(".ai-menu-slot");
+  if (slot && !slot.contains(wrap)) slot.appendChild(wrap);
   const bar = document.querySelector(".controls");
-  if (bar && !bar.contains(wrap)) bar.appendChild(wrap);
+  if (!slot && bar && !bar.contains(wrap)) bar.appendChild(wrap);
   if (!bar && wrap.parentElement !== document.body) document.body.appendChild(wrap);
   wrap.classList.toggle("fallback", !bar);
+}
+
+/** Cache key work identity from the current hash route. */
+function currentWorkKey(): string {
+  const m = location.hash.replace(/^#\/?/, "").match(/^(tlg\d{4})\/([^/?#]+)/);
+  return m ? `${m[1]}--${m[2]}` : "paste";
+}
+
+function requestForRow(row: HTMLElement, action: AiAction): AiRequest {
+  const ctx = contextFromRow(row);
+  const ref = row.dataset.unitRef ?? row.dataset.ref ?? "";
+  return {
+    action: action === "word" ? "sentence" : action,
+    workKey: currentWorkKey(),
+    ref,
+    sentence: ctx.sentence,
+    parses: ctx.parses,
+    glosses: ctx.glosses,
+  };
 }
 
 function hintIfUnconfigured(): string | undefined {
@@ -139,18 +163,53 @@ function attachWordButton(): void {
   block.className = "ai-block";
   block.setAttribute("data-ai", "word");
 
+  const row = document.querySelector<HTMLElement>(".line, .prose-unit");
+  void row;
+
+  const makeRequest = (action: AiAction): AiRequest => {
+    const ctx = contextFromPanel(body as HTMLElement);
+    const active = document.querySelector<HTMLElement>(".w.active");
+    const hostRow = active?.closest(".line, .prose-unit") as HTMLElement | null;
+    const ref = hostRow?.dataset.unitRef ?? hostRow?.dataset.ref ?? "";
+    const word = body.querySelector("h2")?.textContent?.trim() ?? ctx.word;
+    return {
+      action,
+      workKey: currentWorkKey(),
+      ref,
+      sentence: ctx.sentence,
+      word,
+      parses: ctx.parses,
+      glosses: ctx.glosses,
+    };
+  };
+
+  const addAction = (action: AiAction, label: string, title: string): void => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "ai-btn ai-btn-assist";
+    b.textContent = label;
+    b.title = title;
+    const holder = document.createElement("div");
+    b.addEventListener("click", (ev) => {
+      assertTrusted(ev);
+      holder.replaceChildren(createAiAssistBlock(makeRequest(action)));
+    });
+    block.append(b, holder);
+  };
+
+  addAction("word", "AI: Disambiguate word", "Ask the model which analysis, lemma and sense fit this line");
+  addAction("syntax", "AI: Explain syntax", "Ask the model to explain the line's syntax in plain English");
+
+  const out = makeOutput();
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "ai-btn ai-btn-word";
   btn.textContent = "AI 精译 / AI Translate";
-
-  const out = makeOutput();
   btn.addEventListener("click", (ev) => {
     assertTrusted(ev);
     const ctx = contextFromPanel(body as HTMLElement);
     void runAI(btn, out, ctx);
   });
-
   block.append(btn, out.root);
   body.appendChild(block);
 }
@@ -179,12 +238,7 @@ function attachRowButtons(): void {
     aiBtn.setAttribute("data-ai-bound", "1");
     aiBtn.addEventListener("click", (ev) => {
       assertTrusted(ev);
-      const old = row.querySelector(":scope > .ai-out");
-      if (old) old.remove();
-      const out = makeOutput();
-      row.appendChild(out.root);
-      const ctx = contextFromRow(row as HTMLElement);
-      void runAI(aiBtn!, out, ctx);
+      openAiActionMenu(aiBtn!, (action) => requestForRow(row as HTMLElement, action), row as HTMLElement);
     });
   }
   // Cleanup legacy orphan AI buttons that were direct children of row (old mid-unit injection)
@@ -223,12 +277,7 @@ function attachRowButtons(): void {
   btn.setAttribute("data-ai-bound", "1");
   btn.addEventListener("click", (ev) => {
     assertTrusted(ev);
-    const old = row.querySelector(":scope > .ai-out");
-    if (old) old.remove();
-    const out = makeOutput();
-    row.appendChild(out.root);
-    const ctx = contextFromRow(row as HTMLElement);
-    void runAI(btn, out, ctx);
+    openAiActionMenu(btn, (action) => requestForRow(row as HTMLElement, action), row as HTMLElement);
   });
   // Trigger immediate binding check
   // Also ensure orphan cleanup runs

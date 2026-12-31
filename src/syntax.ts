@@ -160,13 +160,14 @@ try {
 export function createSyntaxToggle(): HTMLButtonElement {
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.textContent = enabled ? "Syntax ●" : "Syntax ○";
+  btn.textContent = "Syntax highlighting";
   btn.title = "Toggle dependency syntax highlighting (click a word to highlight its subtree)";
-  btn.setAttribute("aria-pressed", String(enabled));
-  btn.addEventListener("click", () => toggleSyntax());
-  onSyntaxToggle(() => {
-    btn.textContent = enabled ? "Syntax ●" : "Syntax ○";
+  const paint = (): void => {
     btn.setAttribute("aria-pressed", String(enabled));
-  });
+    btn.classList.toggle("is-on", enabled);
+  };
+  paint();
+  btn.addEventListener("click", () => toggleSyntax());
+  onSyntaxToggle(paint);
   return btn;
 }

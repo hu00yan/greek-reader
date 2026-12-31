@@ -490,7 +490,7 @@ export function scansionForUnit(
   const syms = rawToSymbols(raw);
   if (!syms.length || !words.length) return null;
   const wSpans = Array.from(
-    greekEl.querySelectorAll<HTMLElement>(":scope > .w"));
+    greekEl.querySelectorAll<HTMLElement>(".w"));
   if (wSpans.length !== words.length) return null;
   const al = alignScansion(words, raw);
   if (al) {
@@ -509,13 +509,17 @@ export function createProsodyToggle(workId: string, tlg?: string): HTMLButtonEle
   const key = tlg ? `${tlg}--${workId}` : workId;
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.textContent = enabled ? "Scansion ●" : "Scansion ○";
-  btn.title = "Toggle metrical scansion (¯ ∪ ∪ …) under each line";
-  btn.setAttribute("aria-pressed", String(enabled));
+  btn.id = "ctl-meter";
+  btn.textContent = "Meter";
+  btn.title = "Toggle metrical scansion (¯ ∪ ∪ …) under each line (S)";
+  const paint = (): void => {
+    btn.setAttribute("aria-pressed", String(enabled));
+    btn.classList.toggle("is-on", enabled);
+  };
+  paint();
   btn.addEventListener("click", () => {
     toggleProsody();
-    btn.textContent = enabled ? "Scansion ●" : "Scansion ○";
-    btn.setAttribute("aria-pressed", String(enabled));
+    paint();
     // when turning ON and data not yet loaded, trigger load; the renderer's
     // prosody-toggle subscription injects rows once data arrives (the cached
     // path was already handled by setProsodyEnabled's listener broadcast)
@@ -525,10 +529,7 @@ export function createProsodyToggle(workId: string, tlg?: string): HTMLButtonEle
       });
     }
   });
-  // keep label in sync with external toggles
-  onProsodyToggle(() => {
-    btn.textContent = enabled ? "Scansion ●" : "Scansion ○";
-    btn.setAttribute("aria-pressed", String(enabled));
-  });
+  // keep state in sync with external toggles
+  onProsodyToggle(paint);
   return btn;
 }
