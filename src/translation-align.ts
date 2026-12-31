@@ -101,7 +101,11 @@ export function alignTranslationBlocks(
   greek: ReadonlyArray<GreekRefUnit>,
   trRefs: ReadonlyArray<string | undefined>,
   workUnitCount: number,
+  detectGreek?: ReadonlyArray<GreekRefUnit>,
 ): { blocks: TranslationBlock[]; rangeMode: boolean } {
+  // Range-vs-line mode must be a property of the work, not of whichever
+  // page slice is passed in, so detection can use the full ref list.
+  const whole = detectGreek && detectGreek.length ? detectGreek : greek;
   const exactByRef = new Map<string, number[]>();
   for (let j = 0; j < trRefs.length; j++) {
     const r = trRefs[j];
@@ -111,7 +115,7 @@ export function alignTranslationBlocks(
     else exactByRef.set(r, [j]);
   }
   let exactHits = 0;
-  for (const gu of greek) {
+  for (const gu of whole) {
     if (gu.ref && exactByRef.has(gu.ref)) exactHits += 1;
   }
   // Truly range-anchored verse translations carry roughly half as many or
@@ -123,11 +127,11 @@ export function alignTranslationBlocks(
   // "scene.line" ("1.100") afterwards; finding both shapes means the text is
   // a drama whose prose translation anchors cover line ranges, not 1:1 lines.
   const sceneMixed =
-    greek.some((gu) => !!gu.ref && /^\d+\.\d+/.test(gu.ref)) &&
-    greek.some((gu) => !!gu.ref && /^\d+$/.test(gu.ref));
-  const exactRatio = greek.length ? exactHits / greek.length : 1;
+    whole.some((gu) => !!gu.ref && /^\d+\.\d+/.test(gu.ref)) &&
+    whole.some((gu) => !!gu.ref && /^\d+$/.test(gu.ref));
+  const exactRatio = whole.length ? exactHits / whole.length : 1;
   const rangeMode = sparse ||
-    (greek.length > 0 && trRefs.length > 0 && exactRatio < 0.6) ||
+    (whole.length > 0 && trRefs.length > 0 && exactRatio < 0.6) ||
     (sceneMixed && exactRatio < 0.9);
 
   // English translations of Greek plays mix "1.117" scene-prefixed anchors

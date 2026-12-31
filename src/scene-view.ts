@@ -25,8 +25,10 @@ export function toggleSceneView(): void {
 function rowSpeaker(row: HTMLElement): string | null {
   const sp = row.querySelector<HTMLElement>(".speaker");
   if (!sp) return null;
+  const name = (sp.textContent ?? "").trim();
+  if (name) return name;
   const title = sp.title ?? sp.getAttribute("title") ?? "";
-  return title.replace(/^speaker:\s*/, "").trim() || (sp.textContent ?? "").trim() || null;
+  return title.replace(/^speaker[^:]*:\s*/, "").trim() || null;
 }
 
 export function hasSpeakerRows(): boolean {
@@ -55,7 +57,10 @@ export function applySceneView(): void {
     const ref = document.createElement("span");
     ref.className = "scene-ref";
     ref.textContent = row.dataset.unitRef || row.dataset.ref || "";
-    div.append(label, ref);
+    const note = document.createElement("span");
+    note.className = "scene-note";
+    note.textContent = "inferred";
+    div.append(label, ref, note);
     row.parentNode?.insertBefore(div, row);
   }
   void turns;
@@ -65,7 +70,7 @@ export function createSceneViewToggle(): HTMLButtonElement {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.textContent = "Scene view";
-  btn.title = "Group drama lines by who is speaking";
+  btn.title = "Group drama lines by who is speaking — inferred from leading speaker names (the editions ship no speaker tags)";
   const paint = (): void => {
     btn.setAttribute("aria-pressed", String(enabled));
     btn.classList.toggle("is-on", enabled);

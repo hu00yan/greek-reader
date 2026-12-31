@@ -2931,3 +2931,4 @@ body.sentence-view .sentence-end { margin-bottom: 10px; }
 .scene-speaker { font-weight: 650; color: var(--accent); font-size: 0.86rem; }
 .scene-ref { color: var(--faint); font-size: 0.72rem; }
 body.scene-view .scene-start { margin-top: 2px; }
+/* inferred speaker note */ .scene-note { color: var(--faint); font-size: 0.68rem; font-style: italic; }

@@ -992,7 +992,7 @@ export function renderUnits(
         // include `w` for compatibility with existing selector tests, but
         // speaker is NOT given a parse card and is not interactive as normal word
         const label = el("span", `w speaker spk-${col}`, w);
-        label.title = `speaker: ${hit?.l || w}`;
+        label.title = `speaker (inferred from a leading name): ${hit?.l || w}`;
         const sgroup = el("span", "wgroup speaker-group");
         sgroup.appendChild(label);
         greek.appendChild(sgroup);
@@ -1002,7 +1002,9 @@ export function renderUnits(
       // next unit — the label sits alone above the text with no parse card
       // under it, so it reads as a stray word. Name it out loud.
       if (speakerWords.length && !restWords.length) {
-        greek.appendChild(el("span", "speaker-role", "— speaker"));
+        const sr = el("span", "speaker-role", "— speaker");
+        sr.title = "inferred from a leading name — the edition has no speaker tags";
+        greek.appendChild(sr);
       }
     }
 
@@ -1449,7 +1451,7 @@ function markSpeaker(span: El, w: string, parses: Parse[]): void {
   const hit = parses.find((p) => isPersonParse(p));
   const canonical = stripAccents(hit?.l || w);
   span.classList.add("speaker", `spk-${hashColor(canonical)}`);
-  span.title = `speaker: ${hit?.l || w}`;
+  span.title = `speaker (inferred from a leading name): ${hit?.l || w}`;
 }
 
 /* ---------------- parse-area cap ---------------- */

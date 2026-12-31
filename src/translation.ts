@@ -241,6 +241,7 @@ export async function openTranslation(
   work: CatalogWork,
   greekUnits: () => Unit[],
   ctx?: RenderCtx,
+  allGreek?: () => Array<{ ref?: string; occurrence?: number }>,
 ): Promise<TranslationView | null> {
   const version = ++requestVersion;
   scrollCleanup?.();
@@ -389,10 +390,11 @@ export async function openTranslation(
     greekUnits().map((u) => ({ ref: u.ref, occurrence: u.occurrence })),
     trUnits.map((u) => u.ref),
     work.unitCount,
+    allGreek?.(),
   );
   if (rangeMode) {
     credits.append(
-      " · Range-aligned — each English passage covers the Greek lines in its ref span.",
+      " · Range-aligned (inferred from ref anchors) — each English passage covers the Greek lines in its ref span.",
     );
   }
 
@@ -548,7 +550,7 @@ export async function openTranslation(
         const lbl = el("span", "tr-speaker", engLabel);
         // no spk- class, keep black; add data attribute for test to verify fallback-black path
         lbl.setAttribute("data-speaker-disabled", "true");
-        (lbl as HTMLElement).title = `speaker: ${engLabel} (low confidence)`;
+        (lbl as HTMLElement).title = `speaker (inferred, low confidence): ${engLabel}`;
         row.appendChild(lbl);
         // do not add speaker color class to row
         row.setAttribute("data-speaker-fallback", engSource ?? "");
@@ -557,7 +559,7 @@ export async function openTranslation(
         row.classList.add("speaker", `spk-${color}`);
         const lbl = el("span", "tr-speaker", engLabel);
         lbl.classList.add(`spk-${color}`);
-        (lbl as HTMLElement).title = `speaker: ${engLabel}`;
+        (lbl as HTMLElement).title = `speaker (inferred from the English text or leading Greek name): ${engLabel}`;
         lbl.setAttribute("data-speaker-source", engSource ?? "");
         row.appendChild(lbl);
       }

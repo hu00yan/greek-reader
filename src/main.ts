@@ -205,7 +205,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     if (!translationWanted) return;
     trBtn.disabled = true;
     try {
-      const view = await openTranslation(work, renderedUnits, ctx);
+      const view = await openTranslation(work, renderedUnits, ctx, () => units);
       if (!current() || token !== translationVersion) return;
       trBtn.setAttribute("aria-pressed", String(!!view));
     } finally { if (current()) trBtn.disabled = false; }

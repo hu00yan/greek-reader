@@ -108,6 +108,16 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-31 14:20 CST: Provenance audit (docs/provenance-audit.md) and UI
+  labelling of inferred displays: speaker labels in the reader, scene-view
+  divider, translation drawer and scene toggle now say "inferred"; the
+  translation credit says "Range-aligned (inferred from ref anchors)".
+  Range-mode detection is now a work-level property (full ref list passed in
+  so a page slice can never flip line/range mode; Agamemnon page 1 now covers
+  every line instead of placeholders). Scene divider shows the speaker word
+  itself instead of its tooltip. Audited AGDT syntax alignment: 19,971 units,
+  0 count mismatches.
+
 - 2026-12-31 13:55 CST: Anchor preservation when the desktop English drawer
   opens: adding `body.translation-open` narrows `#app` (0.25 s margin
   transition) and the rewrapped Greek column left the focused line thousands
