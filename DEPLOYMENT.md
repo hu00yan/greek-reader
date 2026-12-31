@@ -108,6 +108,16 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-31 15:15 CST: Antigone translation data fix: Perseus English
+  numbers the first choral ode's opening "Wonders are many, and none is more
+  wonderful than man." as l n=332 while our Greek text numbers it 1.333, so
+  the exact-ref join dropped it and line 333 showed the guard's previous
+  line. Added the missing unit as ref 1.333, retargeted "This power spans
+  the sea" to Greek 1.334 and "he wears away..." to 1.338, and added the
+  scene-prefixed refs 2.1281/2.1282 (XML lines lacked the prefix). Mirror
+  remap added to pipeline/build_translations.py for future rebuilds.
+  Drawer now shows 330–331, 1.333 Wonders…, 1.334–1.337 This power….
+
 - 2026-12-31 14:45 CST: English drawer ordering fix: after the aligned blocks
   for the painted Greek window, a "leftover translation units" loop dumped
   every unused English unit in file order, so opening the drawer at line 300

@@ -60,6 +60,19 @@ CATALOG = os.path.join(ROOT, "public", "data", "catalog.json")
 
 MAX_IMPRINT_YEAR = 1929          # beyond this, PD cannot be assumed (US)
 MIN_COVERAGE = 0.30              # min matched fraction to accept an edition
+# Manual ref corrections where the English edition's line numbering differs
+# from our Greek text or the XML line lacks the scene-prefixed Greek ref.
+# Key: (tlg, work_id) -> {English source ref: Greek text ref}.
+Perseus_verse_ref_remap = {
+    ("tlg0011", "antigone"): {
+        "1.332": "1.333",   # "Wonders are many..." — Greek numbers it 1.333
+        "1.335": "1.334",   # "This power spans the sea..." starts at Greek 1.334
+        "1.340": "1.338",   # "he wears away..." starts at Greek 1.338
+        "1281": "2.1281",   # XML l lacks the scene prefix
+        "1282": "2.1282",
+    },
+}
+
 
 PERSEUS_TAR_URL = ("https://codeload.github.com/PerseusDL/"
                    "canonical-greekLit/tar.gz/refs/heads/master")
@@ -693,6 +706,9 @@ def stage_align_emit() -> None:
             out.extend({"ref": r, "text": t} for _, r, t in pieces_out)
             loose = True
         elif ent["kind"] == "verse" and verse is not None:
+            remap = Perseus_verse_ref_remap.get((ent["tlg"], ent["id"]), {})
+            if remap:
+                verse = {(remap.get(r, r)): t for r, t in verse.items()}
             for u in units:
                 t = verse.get(u["ref"])
                 if t:
