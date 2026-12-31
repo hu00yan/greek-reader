@@ -14,6 +14,24 @@ export const DEFAULT_GLOSS_DENSITY = 2;
 export const DEFAULT_MORPH_DENSITY = 3;
 export const EXPANDED_MORPH_LEVEL = 4;
 
+/** Reading modes: progressive disclosure presets over the two density axes.
+ *  reading  — Greek only, click to look up;
+ *  assisted — Greek + short gloss + best parse (the NoDictionaries default);
+ *  study    — full parses, all senses, all controls exposed. */
+export type ReadingMode = "reading" | "assisted" | "study";
+const MODE_KEY = "greek-reader.prefs.reading-mode";
+const MODE_PRESETS: Record<ReadingMode, { gloss: number; morph: number }> = {
+  reading: { gloss: 0, morph: 0 },
+  assisted: { gloss: 2, morph: 3 },
+  study: { gloss: 4, morph: 4 },
+};
+
+function readMode(): ReadingMode {
+  const raw = storage.getItem(MODE_KEY);
+  return raw === "reading" || raw === "study" || raw === "assisted" ? raw : "assisted";
+}
+let mode: ReadingMode = readMode();
+
 function clamp(n: number): number {
   return Number.isFinite(n) ? Math.max(0, Math.min(5, Math.round(n))) : 0;
 }
@@ -62,8 +80,33 @@ export function wantsExpandedCandidates(): boolean {
   return holdAll || morphLevel >= EXPANDED_MORPH_LEVEL;
 }
 
+export function readingMode(): ReadingMode {
+  return mode;
+}
+
+export function onReadingModeChange(fn: Listener): void {
+  listeners.push(fn);
+}
+
+/** Switch reading mode: applies the preset densities, persists everything,
+ *  and flips body[data-mode] so CSS exposes only that mode's controls. */
+export function setReadingMode(next: ReadingMode): void {
+  mode = next;
+  storage.setItem(MODE_KEY, next);
+  const preset = MODE_PRESETS[next];
+  glossLevel = preset.gloss;
+  morphLevel = preset.morph;
+  storage.setItem(GLOSS_KEY, String(glossLevel));
+  storage.setItem(MORPH_KEY, String(morphLevel));
+  storage.setItem(HIDE_GLOSS_COMPAT, glossLevel === 0 ? "1" : "0");
+  storage.setItem(HIDE_PARSES_COMPAT, morphLevel === 0 ? "1" : "0");
+  applyDensity();
+  notify();
+}
+
 export function applyDensity(): void {
   const b = document.body;
+  b.dataset.mode = mode;
   b.dataset.gloss = String(glossLevel);
   b.dataset.morph = String(morphLevel);
   // backwards-compatible body classes used by older CSS / tests

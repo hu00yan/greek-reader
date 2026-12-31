@@ -2523,3 +2523,35 @@ body.show-prosody .wscan { display: flex; }
 .line { margin-bottom: 18px; }
 .reader-body > div > .line, .reader-body > div > .unit { padding-bottom: 16px; }
 .unit-head { margin-bottom: 4px; }
+
+
+/* ---- reading modes: progressive disclosure (Reading / Assisted / Study) ---- */
+.mode-switch { display: inline-flex; }
+.mode-switch .mode-btn {
+  border-radius: 0;
+  border-right-width: 0;
+  font-size: 0.72rem;
+  padding: 2px 8px;
+}
+.mode-switch .mode-btn:first-child { border-radius: var(--radius-m) 0 0 var(--radius-m); }
+.mode-switch .mode-btn:last-child { border-radius: 0 var(--radius-m) var(--radius-m) 0; border-right-width: 1px; }
+.mode-switch .mode-btn + .mode-btn { margin-left: -1px; }
+.mode-switch .mode-btn.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  z-index: 22;
+}
+/* Reading: only the mode switch + core toggles; advanced controls hidden */
+body[data-mode="reading"] .vocab-menu,
+body[data-mode="reading"] .density-menu,
+body[data-mode="reading"] .feature-menu,
+body[data-mode="reading"] .ai-menu,
+body[data-mode="reading"] .ctl-saved,
+body[data-mode="reading"] .chip-host,
+body[data-mode="reading"] #ctl-meter { display: none; }
+/* Assisted: the day-to-day view — density sliders and feature highlighting
+   stay out of the way until Study mode is chosen. */
+body[data-mode="assisted"] .density-menu,
+body[data-mode="assisted"] .feature-menu { display: none; }

@@ -36,7 +36,8 @@ import { storage } from "./storage";
 import {
   applyDensity, glossDensity, morphDensity, onDensityChange, setGlossDensity,
   setMorphDensity, toggleGlosses, toggleMorphology, wantsExpandedCandidates,
-  setHoldAll, showAllHeld,
+  setHoldAll, showAllHeld, readingMode, setReadingMode, onReadingModeChange,
+  type ReadingMode,
 } from "./reading-prefs";
 import {
   clearOccurrence, getOccurrence, onOccurrenceChange, parseSignature,
@@ -1924,7 +1925,7 @@ export function renderControls(crumbsText: string, onBack: () => void): Controls
   const chipHost = el("span", "chip-host");
   attachChip(chipHost);
 
-  const starsBtn = el("button", "ctl-btn", "★ Saved") as HTMLButtonElement;
+  const starsBtn = el("button", "ctl-btn ctl-saved", "★ Saved") as HTMLButtonElement;
   starsBtn.type = "button";
   starsBtn.title = "Bookmarked lines";
   const starTitles = new Map<string, string>();
@@ -1940,7 +1941,38 @@ export function renderControls(crumbsText: string, onBack: () => void): Controls
   }).catch(() => {});
   starsBtn.addEventListener("click", () => openStarPanel(starTitles));
 
-  rowToggles.append(glossTog, morphTog, toggleSlot, ttsToggle, ttsStatus,
+  // Reading-mode switch: progressive disclosure presets (Reading / Assisted /
+  // Study). Each mode applies its density preset and exposes only the controls
+  // that make sense at that level (see CSS body[data-mode=…]).
+  const modeSwitch = el("span", "mode-switch");
+  modeSwitch.setAttribute("role", "group");
+  modeSwitch.setAttribute("aria-label", "Reading mode");
+  const modeDefs: Array<[ReadingMode, string, string]> = [
+    ["reading", "Reading", "Greek only — click a word to look it up"],
+    ["assisted", "Assisted", "Greek + short gloss and best parse"],
+    ["study", "Study", "All parses, all senses, all controls"],
+  ];
+  const modeBtns: HTMLButtonElement[] = [];
+  for (const [m, label, title] of modeDefs) {
+    const b = el("button", "mode-btn", label) as HTMLButtonElement;
+    b.type = "button";
+    b.dataset.mode = m;
+    b.title = title;
+    b.addEventListener("click", () => setReadingMode(m));
+    modeBtns.push(b);
+    modeSwitch.appendChild(b);
+  }
+  const paintModes = (): void => {
+    for (const b of modeBtns) {
+      const on = b.dataset.mode === readingMode();
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
+  };
+  paintModes();
+  onReadingModeChange(paintModes);
+
+  rowToggles.append(modeSwitch, glossTog, morphTog, toggleSlot, ttsToggle, ttsStatus,
     dens.wrap, featureHighlightControl(), chipHost, starsBtn);
 
   bar.append(rowMain, rowToggles);

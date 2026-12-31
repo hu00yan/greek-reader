@@ -108,6 +108,15 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-31 11:55 CST: Reading-mode switch (progressive disclosure):
+  Reading / Assisted / Study segmented control in the toolbar applies density
+  presets (0/0, 2/3, 4/4) and exposes only that mode's controls — Reading
+  hides vocab/density/highlight/AI/saved/meter; Assisted keeps the core
+  toggles and menus; Study reveals density sliders, feature highlighting and
+  everything else. Mode persists in localStorage. Checks: tsc, build,
+  Playwright 1280×800 (fresh context → Assisted; Reading → Greek-only block
+  flow + hidden controls; Study → 4/4 with 348 candidates; reload persists).
+
 - 2026-12-31 11:40 CST: Desktop reading-experience overhaul from Tenghu's
   2026-12-31 review: compact sticky toolbar (78px, two fixed-label rows —
   Glosses / Morphology / English / Meter / Play; Aa, Vocab, Help, AI, More,
