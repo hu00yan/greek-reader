@@ -2622,3 +2622,11 @@ body[data-mode="assisted"] .feature-menu { display: none; }
   .lex-fab { bottom: 10px !important; right: 10px !important; }
   body { padding-bottom: 44px; }
 }
+
+/* keep long Greek tokens / lemmas from pushing the page sideways on phones */
+@media (max-width: 48rem) {
+  .reader-body, #app { overflow-x: clip; }
+  .wgroup > .w { white-space: normal; overflow-wrap: anywhere; }
+  .wgroup .lemma, .wgroup .feats, .wgroup .gloss { overflow-wrap: anywhere; }
+  .unit-head { flex-wrap: wrap; }
+}
