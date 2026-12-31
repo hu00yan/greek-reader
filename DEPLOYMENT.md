@@ -108,6 +108,16 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-31 12:10 CST: Meter de-duplication + mobile/PWA pass: meter tag
+  and explanatory note now appear once per metrical run (1 tag / 1 note for
+  30 Iliad lines, not 30); mobile toolbar rows scroll horizontally, word
+  groups cap at 44vw, no horizontal overflow at 390×844 (scrollW 390 =
+  innerW 390, first line at 120px); Lexicon FAB moved bottom-right and
+  dimmed; manifest theme/background aligned to paper palette with
+  display_override/categories; index.html adds theme-color per scheme,
+  mobile-web-app-capable/apple tags and viewport-fit; service worker cache
+  bumped to greek-reader-v3 and precaches manifest + icons.
+
 - 2026-12-31 11:55 CST: Reading-mode switch (progressive disclosure):
   Reading / Assisted / Study segmented control in the toolbar applies density
   presets (0/0, 2/3, 4/4) and exposes only that mode's controls — Reading

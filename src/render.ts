@@ -778,6 +778,9 @@ export function setMeterWorkKey(key: string | null): void {
  *  pagination continues the sequence and route changes reset it.
  *  unit.ref itself is NEVER mutated — translation alignment matches on it. */
 const refCountsByRoot = new WeakMap<El, Map<string, number>>();
+/** Last meter label emitted in a container, so the meter tag + explanation
+ *  show once per metrical run instead of on every single line. */
+const lastMeterByRoot = new WeakMap<El, string>();
 
 export function uniqueDomRef(container: El, ref: string): string {
   let counts = refCountsByRoot.get(container);
@@ -800,6 +803,7 @@ export function renderUnits(
 ): void {
   resetExpansion(container);
   currentCtx = ctx;
+  if (baseIndex === 0) lastMeterByRoot.delete(container);
   units.forEach((unit, uIdx) => {
     const row = el("div", kind === "prose" ? "unit prose-unit" : "line");
     // unique per-work DOM ref (repeated verse chunks get letter suffixes);
@@ -821,7 +825,10 @@ export function renderUnits(
     }
     const meter = kind === "verse" && currentMeterKey
       ? meterFor(currentMeterKey, unit.ref) : null;
-    if (meter) {
+    const prevMeter = lastMeterByRoot.get(container) ?? "";
+    const showMeterHeader = !!meter && meter !== prevMeter;
+    if (meter) lastMeterByRoot.set(container, meter);
+    if (showMeterHeader && meter) {
       const tag = el("span", "meter-tag", meter);
       tag.title = meterNote(meter);
       head.appendChild(tag);
@@ -924,9 +931,11 @@ export function renderUnits(
     // box; approximate rows (≈) group symbols per word in symbol order.
     if (kind === "verse" && currentProsodyWorkId) {
       if (meter && isLyricMeter(meter)) {
-        const note = el("div", "scansion-note meter-note", meterNote(meter));
-        note.dataset.meter = "lyric";
-        row.appendChild(note);
+        if (showMeterHeader) {
+          const note = el("div", "scansion-note meter-note", meterNote(meter));
+          note.dataset.meter = "lyric";
+          row.appendChild(note);
+        }
       } else {
         const globalIdx = baseIndex + uIdx;
         const raw = getProsodyRaw(currentProsodyWorkId, unit.ref, globalIdx);
@@ -936,7 +945,7 @@ export function renderUnits(
           // the prosody-toggle/observer passes (element is display:none now)
           if (scan) attachScansionToGroups(row, scan);
         }
-        if (meter) {
+        if (showMeterHeader && meter) {
           const note = el("div", "scansion-note meter-note", meterNote(meter));
           row.appendChild(note);
         }
@@ -1099,6 +1108,9 @@ export function ensureScansionDOM(): void {
     const meter = currentMeterKey ? meterFor(currentMeterKey, unitRef) : null;
     const addMeterNote = (): void => {
       if (!meter || row.querySelector(".meter-note")) return;
+      // Only the run-start row (the one carrying the meter tag) repeats the
+      // explanation — never every line.
+      if (!row.querySelector(".meter-tag")) return;
       const note = el("div", "scansion-note meter-note", meterNote(meter));
       if (isLyricMeter(meter)) note.dataset.meter = "lyric";
       if (greek.nextSibling) greek.parentNode?.insertBefore(note, greek.nextSibling);

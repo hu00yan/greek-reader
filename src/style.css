@@ -2555,3 +2555,70 @@ body[data-mode="reading"] #ctl-meter { display: none; }
    stay out of the way until Study mode is chosen. */
 body[data-mode="assisted"] .density-menu,
 body[data-mode="assisted"] .feature-menu { display: none; }
+
+/* ============================================================================
+   Mobile + PWA polish (must not affect the desktop layout)
+   ========================================================================== */
+@media (max-width: 48rem) {
+  #app { padding: 8px 8px 64px; width: calc(100% - 8px); }
+  .controls {
+    height: auto;
+    min-height: 74px;
+    padding: 4px 2px;
+    gap: 3px;
+    margin-bottom: 8px;
+  }
+  .controls-row {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    min-height: 30px;
+  }
+  .controls-row::-webkit-scrollbar { display: none; }
+  .controls-row-main { height: 30px; min-height: 30px; }
+  .controls-row-toggles { height: 28px; min-height: 28px; }
+  .controls .find-slot .find-input { width: 92px; }
+  .controls .range-label { display: none; }
+  .mode-switch .mode-btn { padding: 2px 7px; }
+  .controls .ctl-toggle, .controls .ctl-btn, .controls .menu-btn { padding: 2px 8px; }
+  .controls .crumbs.bilingual { max-width: 9.5rem; }
+
+  .reader-title { font-size: 0.98rem; margin: 0 0 6px; }
+  .unit-head { gap: 4px; }
+  .word-groups { column-gap: 0.45rem; row-gap: 0.7rem; }
+  .wgroup { min-width: 4.2rem; max-width: min(11.5rem, 44vw); }
+  .wgroup > .wcard { max-width: min(11.5rem, 44vw); }
+  .wgroup > .wcard .pcol { max-width: min(11.5rem, 44vw); }
+  .wgroup .gloss { font-size: 0.72rem; }
+  .wgroup .feats { font-size: 0.64rem; }
+  /* comfortable touch targets for the Greek words without inflating layout */
+  .wgroup > .w { padding: 3px 2px; }
+  .menu-pop { max-width: calc(100vw - 16px); }
+  .menu-pop.right-align { right: auto; left: 0; }
+  .ai-assist-text { font-size: 0.82rem; }
+  .line, .prose-unit { scroll-margin-top: 110px; }
+}
+
+@media (max-width: 30rem) {
+  .controls-row { min-height: 30px; }
+  .controls button { min-height: 30px; }
+  .wgroup .more-chip { min-height: 22px; min-width: 28px; }
+  .top-toggles { overflow-x: auto; }
+}
+
+
+/* Lexicon quick-access button: move off the text's bottom-left corner and
+   stay quiet until hovered/focused (feedback: it covered the Greek). */
+.lex-fab {
+  left: auto !important;
+  right: 12px !important;
+  bottom: 12px !important;
+  opacity: 0.55;
+  transition: opacity .15s ease;
+}
+.lex-fab:hover, .lex-fab:focus-visible { opacity: 1; }
+@media (max-width: 48rem) {
+  .lex-fab { bottom: 10px !important; right: 10px !important; }
+  body { padding-bottom: 44px; }
+}
