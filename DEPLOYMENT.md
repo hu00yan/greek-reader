@@ -108,6 +108,14 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-31 14:45 CST: English drawer ordering fix: after the aligned blocks
+  for the painted Greek window, a "leftover translation units" loop dumped
+  every unused English unit in file order, so opening the drawer at line 300
+  showed 280–307 then jumped straight back to "1". The dump is removed — the
+  drawer now lists only the blocks covering the visible Greek window, in
+  Greek line order. Verified Antigone at ref 300: 7 rows, 280–284 … 305–307,
+  no out-of-order entries.
+
 - 2026-12-31 14:20 CST: Provenance audit (docs/provenance-audit.md) and UI
   labelling of inferred displays: speaker labels in the reader, scene-view
   divider, translation drawer and scene toggle now say "inferred"; the

@@ -505,7 +505,6 @@ export async function openTranslation(
   }
 
   const rows: El[] = [];
-  const used = new Set<number>();
   const blockRowOfGreek: number[] = new Array(greek.length).fill(-1);
   for (const block of trBlocks) {
     const i0 = block.greekIndices[0];
@@ -586,23 +585,15 @@ export async function openTranslation(
         row.classList.add("tr-has-alt");
       }
     }
-    if (j >= 0) used.add(j);
     body.appendChild(row);
     const rowIndex = rows.length;
     rows.push(row);
     for (const idx of block.greekIndices) blockRowOfGreek[idx] = rowIndex;
   }
-  // leftover translation units with no Greek counterpart (rare)
-  for (let k = 0; k < trUnits.length; k++) {
-    if (used.has(k)) continue;
-    const raw = trUnits[k] as unknown as { _text?: string; words: string[] };
-    const txt = raw?._text ?? raw?.words.join(" ") ?? "";
-    const row = el("div", "tr-unit");
-    if (trUnits[k].ref) row.appendChild(el("span", "tr-ref", trUnits[k].ref));
-    row.appendChild(el("div", "tr-text", txt || "—"));
-    body.appendChild(row);
-    rows.push(row);
-  }
+  // No leftover dump: the drawer shows only the aligned blocks for the
+  // painted Greek window, in Greek order. Listing every unused translation
+  // unit at the end made the panel jump back to line 1 (or stray refs like
+  // 1.340) right under line 300.
 
   // Scroll sync by REF MAPPING (not scroll ratio): find the Greek row whose
   // center is nearest the viewport focus line, then scroll the drawer so the
