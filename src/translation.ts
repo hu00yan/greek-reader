@@ -284,10 +284,43 @@ export async function openTranslation(
   panel.appendChild(note);
   const mobileInline = typeof window.matchMedia === "function"
     && window.matchMedia("(max-width: 48rem)").matches;
+  // Opening the desktop drawer narrows #app; the Greek text rewraps and the
+  // line under the reading focus would jump back dozens of lines while the
+  // translation still highlights the old anchor. Pin the focused Greek row
+  // so the reader's place stays put through the reflow.
+  const readAnchor = (): { el: HTMLElement; center: number } | null => {
+    const rows = Array.from(document.querySelectorAll<HTMLElement>(
+      ".reader-body > .line, .reader-body > .prose-unit"));
+    if (!rows.length) return null;
+    const fy = window.innerHeight * 0.42;
+    let best: HTMLElement | null = null;
+    let bestDist = Infinity;
+    for (const r of rows) {
+      const rc = r.getBoundingClientRect();
+      if (rc.bottom < -80 || rc.top > window.innerHeight + 80) continue;
+      const d = Math.abs(rc.top + rc.height / 2 - fy);
+      if (d < bestDist) { bestDist = d; best = r; }
+    }
+    if (!best) return null;
+    const rc = best.getBoundingClientRect();
+    return { el: best, center: rc.top + rc.height / 2 };
+  };
+  const anchor = readAnchor();
+  const restoreAnchor = (): void => {
+    if (!anchor) return;
+    const rc = anchor.el.getBoundingClientRect();
+    const delta = (rc.top + rc.height / 2) - anchor.center;
+    if (Math.abs(delta) > 0.5) window.scrollBy(0, delta);
+  };
   const wasHidden = panel.classList.contains("hidden");
   if (!mobileInline) {
     panel.classList.remove("hidden");
     document.body.classList.add("translation-open");
+    // The margin transition reflows the column over ~250 ms, so re-pin the
+    // anchor each frame-ish while it settles.
+    restoreAnchor();
+    requestAnimationFrame(() => { restoreAnchor(); requestAnimationFrame(restoreAnchor); });
+    [80, 160, 260, 360].forEach((ms) => window.setTimeout(restoreAnchor, ms));
   }
   if (wasHidden) markLayerOpen("translation");
   attachDrawerResize(panel, "right");
@@ -639,11 +672,26 @@ export async function openTranslation(
     drawerScrollUntil = Date.now() + 1500;
   };
   window.addEventListener("scroll", onWinScroll, { passive: true });
+  window.addEventListener("resize", scheduleSync);
   panel.addEventListener("scroll", onDrawerScroll, { passive: true });
+  // Opening the desktop drawer narrows #app, which rewraps the Greek lines and
+  // shifts the focused row. Re-sync whenever the reader reflows, and once more
+  // after the push transition settles, so the highlighted English block always
+  // matches the Greek line on screen (not an intermediate layout position).
+  const bodyEl = document.querySelector(".reader-body");
+  const ro = typeof ResizeObserver === "function"
+    ? new ResizeObserver(() => { restoreAnchor(); scheduleSync(); })
+    : null;
+  if (ro && bodyEl) ro.observe(bodyEl);
+  const settleTimer = window.setTimeout(() => { restoreAnchor(); scheduleSync(); }, 280);
+  restoreAnchor();
   scheduleSync(); // highlight + align immediately on open, not just on scroll
   scrollCleanup = () => {
     window.removeEventListener("scroll", onWinScroll);
+    window.removeEventListener("resize", scheduleSync);
     panel!.removeEventListener("scroll", onDrawerScroll);
+    ro?.disconnect();
+    window.clearTimeout(settleTimer);
     if (rafPending) cancelAnimationFrame(rafPending);
     rafPending = 0;
   };

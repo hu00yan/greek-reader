@@ -108,6 +108,15 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-31 13:55 CST: Anchor preservation when the desktop English drawer
+  opens: adding `body.translation-open` narrows `#app` (0.25 s margin
+  transition) and the rewrapped Greek column left the focused line thousands
+  of pixels behind, so the translation highlighted a different passage (e.g.
+  Antigone at 1.118 showed 86–87). The reader now pins the focused Greek row
+  through the reflow (rAF + timers + ResizeObserver) and the drawer re-syncs
+  on resize; the visible line stays put and the highlighted English block
+  matches it.
+
 - 2026-12-31 13:35 CST: Translation alignment fix after Tenghu's Antigone
   report: English anchors use scene-prefixed refs ("1.117", "4.1345") while
   Greek lines are often plain ("117"); exact-shape lookup missed those and
