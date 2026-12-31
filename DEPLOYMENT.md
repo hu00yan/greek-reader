@@ -108,6 +108,20 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-31 13:10 CST: Do-all batch from Tenghu's "全做了":
+  sentence-initial context priors (`pipeline/build_priors.py` writes
+  `public/data/priors-initial/*.json`, 151 surfaces / 7040 pairs, loaded by
+  `loadInitialPriors` and applied to the first word of each line);
+  AGDT sentence view in ⋯ (groups treebank sentences, adds a subject / verb /
+  object strip, persisted as `greek-reader.sentence-view`);
+  drama scene view in ⋯ (speaker-turn dividers for works with speaker labels,
+  persisted as `greek-reader.scene-view`); mobile inline English translation
+  (≤48rem tapping English puts the aligned English under each Greek line and
+  keeps the drawer closed; desktop keeps the drawer); bilingual grammar terms
+  (Chinese glosses in the grammar-codes help modal). Checks: tsc, unit suites,
+  vite build, Playwright desktop 1280×800 and mobile 390×844 probes; live
+  bundle `index-DQG6hMRV.js` verified on interlinear-greek.pages.dev.
+
 - 2026-12-31 12:55 CST: Reading-plan batch from Tenghu's agreed decisions:
   curated editor corrections (εἴθ'→εἴθε with gloss, Ἀργοῦς→Ἀργώ, Medea 1
   σκάφος→hull) with ✎ editor provenance badge; four-layer word panel
