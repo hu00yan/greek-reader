@@ -2636,3 +2636,25 @@ body[data-mode="assisted"] .feature-menu { display: none; }
    this, .work-link { display:flex } kept every catalogue entry visible after
    the home search filtered them (count said 1, list showed all works). */
 [hidden] { display: none !important; }
+
+
+/* copy toast (double-click / long-press on a Greek word) */
+.reader-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translate(-50%, 12px);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  box-shadow: var(--shadow-md);
+  padding: 6px 14px;
+  font-size: 0.8rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .15s ease, transform .15s ease;
+  z-index: 70;
+}
+.reader-toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+.w { -webkit-touch-callout: none; touch-action: manipulation; }

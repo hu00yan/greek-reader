@@ -246,7 +246,13 @@ export async function loadGloss(lemmas: string[], onProgress?: ShardProgress): P
 export function glossLookup(map: Map<string, Gloss>, lemma: string): Gloss | undefined {
   if (!lemma) return undefined;
   const bare = lemma.replace(/\d+$/, "");
-  return map.get(lemmaKey(bare)) ?? map.get(stripAccents(bare));
+  const direct = map.get(lemmaKey(bare)) ?? map.get(stripAccents(bare));
+  if (direct) return direct;
+  // Morpheus heads aorist-middle verbs as -αμαι while LSJ heads the same verb
+  // as -ομαι (διαπέταμαι → διαπέτομαι "fly through", Medea 1).
+  const alt = bare.replace(/αμαι$/u, "ομαι");
+  if (alt !== bare) return map.get(lemmaKey(alt)) ?? map.get(stripAccents(alt));
+  return undefined;
 }
 
 /* ---------------- live analysis (optional Pages Function) ---------------- */

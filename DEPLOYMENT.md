@@ -108,6 +108,11 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-31 12:40 CST: Gloss fallback for Morpheus aorist-middle lemmas
+  (-αμαι → LSJ -ομαι: διαπέταμαι → διαπέτομαι "fly through", Medea 1 now has
+  a gloss), double-click and touch long-press on a word copy it with a toast;
+  meter note/tag deduped per metrical run (1 per 30 Iliad lines).
+
 - 2026-12-31 12:25 CST: Home search fix: `[hidden] { display: none !important }`
   so the hidden attribute wins over `.work-link { display:flex }` — searching
   “美狄亚” now leaves exactly 1 rendered work (美狄亚 / Medea) instead of

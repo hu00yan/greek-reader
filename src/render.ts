@@ -279,7 +279,11 @@ export function mergeCtx(
  *  data and 313 of them resolve once the number is dropped. Ask for both. */
 function glossKeys(lemma: string): string[] {
   const bare = lemma.replace(/\d+$/, "");
-  return bare && bare !== lemma ? [lemma, bare] : [lemma];
+  const keys = bare && bare !== lemma ? [lemma, bare] : [lemma];
+  // Morpheus aorist-middle lemmas end in -αμαι; LSJ heads the verb in -ομαι.
+  const alt = bare.replace(/αμαι$/u, "ομαι");
+  if (alt !== bare) keys.push(alt);
+  return keys;
 }
 
 /** Load every analysis + gloss needed for these units (shards cached).
@@ -794,6 +798,46 @@ export function uniqueDomRef(container: El, ref: string): string {
   return n <= 26 ? `${ref}${String.fromCharCode(96 + n)}` : `${ref}${n}`;
 }
 
+let toastTimer = 0;
+function showToast(text: string): void {
+  let toast = document.querySelector<HTMLElement>(".reader-toast");
+  if (!toast) {
+    toast = el("div", "reader-toast");
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+    document.body.appendChild(toast);
+  }
+  toast.textContent = text;
+  toast.classList.add("is-visible");
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast!.classList.remove("is-visible"), 1600);
+}
+
+function fallbackCopy(text: string): void {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch { /* no clipboard */ }
+  ta.remove();
+}
+
+function copyWord(text: string): void {
+  if (!text) return;
+  if (navigator.clipboard?.writeText) {
+    void navigator.clipboard.writeText(text).then(
+      () => showToast(`Copied “${text}”`),
+      () => { fallbackCopy(text); showToast(`Copied “${text}”`); },
+    );
+  } else {
+    fallbackCopy(text);
+    showToast(`Copied “${text}”`);
+  }
+}
+
 export function renderUnits(
   container: El,
   units: Unit[],
@@ -917,8 +961,33 @@ export function renderUnits(
           if (many) toggleExpanded(w, ctx);
         }
       });
-      // double-click keeps the full side panel too (no-op if already open)
-      span.addEventListener("dblclick", () => openPanel(span, w, ctx, unit.ref ?? "", tokenIdx));
+      // double-click copies the surface word (with a small toast)
+      span.addEventListener("dblclick", (ev) => {
+        ev.preventDefault();
+        copyWord(w);
+      });
+      // touch long-press (~550 ms) copies the word instead of opening the panel
+      let pressTimer = 0;
+      let longPressed = false;
+      span.addEventListener("touchstart", () => {
+        longPressed = false;
+        window.clearTimeout(pressTimer);
+        pressTimer = window.setTimeout(() => {
+          longPressed = true;
+          copyWord(w);
+        }, 550);
+      }, { passive: true });
+      const cancelPress = (): void => { window.clearTimeout(pressTimer); };
+      span.addEventListener("touchend", cancelPress);
+      span.addEventListener("touchmove", cancelPress);
+      span.addEventListener("touchcancel", cancelPress);
+      span.addEventListener("click", (ev) => {
+        if (longPressed) {
+          longPressed = false;
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+      }, true);
       greek.appendChild(group);
     });
 
