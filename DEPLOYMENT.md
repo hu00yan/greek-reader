@@ -108,6 +108,13 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-31 12:25 CST: Home search fix: `[hidden] { display: none !important }`
+  so the hidden attribute wins over `.work-link { display:flex }` — searching
+  “美狄亚” now leaves exactly 1 rendered work (美狄亚 / Medea) instead of
+  showing every catalogue entry under a "1 work matching" count; also listen
+  for `search`, `change` and `compositionend` on the search input for IME
+  and native clear-button coverage.
+
 - 2026-12-31 12:10 CST: Meter de-duplication + mobile/PWA pass: meter tag
   and explanatory note now appear once per metrical run (1 tag / 1 note for
   30 Iliad lines, not 30); mobile toolbar rows scroll horizontally, word

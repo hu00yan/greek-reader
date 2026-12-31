@@ -2630,3 +2630,9 @@ body[data-mode="assisted"] .feature-menu { display: none; }
   .wgroup .lemma, .wgroup .feats, .wgroup .gloss { overflow-wrap: anywhere; }
   .unit-head { flex-wrap: wrap; }
 }
+
+
+/* The HTML hidden attribute must win over component display rules — without
+   this, .work-link { display:flex } kept every catalogue entry visible after
+   the home search filtered them (count said 1, list showed all works). */
+[hidden] { display: none !important; }

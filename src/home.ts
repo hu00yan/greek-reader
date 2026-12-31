@@ -235,10 +235,16 @@ export function renderHome(app: HTMLElement): void {
   }
 
   let debounce = 0;
-  input.addEventListener("input", () => {
+  const scheduleFilter = (): void => {
     window.clearTimeout(debounce);
     debounce = window.setTimeout(applyFilter, 60);
-  });
+  };
+  input.addEventListener("input", scheduleFilter);
+  // IME composition (Chinese/Japanese) and the native search-clear button
+  // do not always deliver a plain input event in every browser.
+  input.addEventListener("compositionend", scheduleFilter);
+  input.addEventListener("search", scheduleFilter);
+  input.addEventListener("change", scheduleFilter);
 
   // ---- full-text search over translations (lazy, build-time index) ----
   // Index shape (scripts/build-search-index.py):
