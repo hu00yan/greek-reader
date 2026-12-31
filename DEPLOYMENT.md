@@ -108,6 +108,15 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-31 15:40 CST: Preventive checks + full rebuild: added
+  `pipeline/check_translations.py` (flags out-of-order refs and anchors that
+  match no Greek line); `build_translations.py` now rescues English verse
+  anchors whose numbering differs from the Greek text through
+  `Perseus_verse_ref_remap` (Antigone). Ran the full `npm run build` (vite +
+  postbuild) and redeployed. Validator reports 27 works with ordering quirks
+  in their source refs (edition numbering, not data corruption); Antigone is
+  clean at 330–1.340 and 2.1281–2.1282.
+
 - 2026-12-31 15:15 CST: Antigone translation data fix: Perseus English
   numbers the first choral ode's opening "Wonders are many, and none is more
   wonderful than man." as l n=332 while our Greek text numbers it 1.333, so
