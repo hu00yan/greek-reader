@@ -2879,3 +2879,55 @@ body.scansion-practice .wscan::before { display: none; }
 .appearance-range { flex: 1; accent-color: var(--accent); }
 .aa-menu .menu-pop { max-height: 80vh; overflow-y: auto; }
 .wgroup > .w { line-height: var(--greek-line-height, 1.35); }
+
+/* mobile inline English translation */
+.tr-inline { display: none; }
+@media (max-width: 48rem) {
+  .tr-inline {
+    display: block;
+    margin: 4px 2px 10px;
+    padding: 4px 8px;
+    border-left: 3px solid var(--accent-soft);
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--muted);
+    background: var(--surface-2);
+    border-radius: 0 4px 4px 0;
+  }
+}
+
+/* AGDT sentence-level view */
+body.sentence-view .sentence-start { border-top: 2px solid var(--accent-soft); padding-top: 6px; }
+body.sentence-view .sentence-end { margin-bottom: 10px; }
+.sentence-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 2px 0 4px;
+  padding: 4px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.sentence-badge { font-weight: 600; color: var(--accent); white-space: nowrap; }
+.sentence-role.verb { color: var(--text); font-weight: 600; }
+.sentence-role.subject { color: var(--warm); }
+.sentence-role.object { color: var(--accent-hover); }
+.sentence-note { color: var(--faint); font-size: 0.7rem; }
+
+/* drama speaker/scene grouping */
+.scene-divider {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 12px 0 4px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--border);
+}
+.scene-speaker { font-weight: 650; color: var(--accent); font-size: 0.86rem; }
+.scene-ref { color: var(--faint); font-size: 0.72rem; }
+body.scene-view .scene-start { margin-top: 2px; }

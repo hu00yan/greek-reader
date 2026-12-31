@@ -6,6 +6,7 @@ import {
   FEATURE_LEGEND,
   POS_LEGEND,
   STEM_LEGEND,
+  termZh,
   type LegendRow,
 } from "./morph-help";
 
@@ -23,7 +24,8 @@ function section(title: string, rows: readonly LegendRow[]): HTMLElement {
     const dt = document.createElement("dt");
     dt.textContent = code;
     const dd = document.createElement("dd");
-    dd.textContent = meaning;
+    const zh = termZh(code);
+    dd.textContent = zh ? `${meaning} · ${zh}` : meaning;
     row.append(dt, dd);
     dl.appendChild(row);
   }

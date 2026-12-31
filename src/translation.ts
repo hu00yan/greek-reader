@@ -121,6 +121,7 @@ export function closeTranslation(): void {
   panel?.classList.add("hidden");
   document.body.classList.remove("translation-open");
   document.body.classList.remove("tr-compare");
+  document.querySelectorAll(".tr-inline").forEach((n) => n.remove());
   markLayerClosed("translation");
   document.dispatchEvent(new Event("tr-closed"));
 }
@@ -281,9 +282,13 @@ export async function openTranslation(
   panel.appendChild(body);
   const note = el("p", "tr-credits", "Loading translation…");
   panel.appendChild(note);
+  const mobileInline = typeof window.matchMedia === "function"
+    && window.matchMedia("(max-width: 48rem)").matches;
   const wasHidden = panel.classList.contains("hidden");
-  panel.classList.remove("hidden");
-  document.body.classList.add("translation-open");
+  if (!mobileInline) {
+    panel.classList.remove("hidden");
+    document.body.classList.add("translation-open");
+  }
   if (wasHidden) markLayerOpen("translation");
   attachDrawerResize(panel, "right");
 
@@ -441,6 +446,28 @@ export async function openTranslation(
       (window as unknown as Record<string, unknown>).__translationHighEnglishCount = highEnglishCount;
     }
   } catch {}
+
+  // Mobile inline translation: place the aligned English under each Greek
+  // line (CSS shows .tr-inline only at <=48rem; the desktop keeps the drawer).
+  document.querySelectorAll(".tr-inline").forEach((n) => n.remove());
+  const inlineHosts = Array.from(document.querySelectorAll<HTMLElement>("[data-unit-ref]"));
+  const inlineByRef = new Map<string, Element>();
+  for (const block of trBlocks) {
+    if (block.trIndex < 0) continue;
+    const raw = trUnits[block.trIndex] as unknown as { _text?: string; words: string[] } | undefined;
+    const txt = raw?._text ?? raw?.words.join(" ") ?? "";
+    if (!txt) continue;
+    const hostIdx = block.greekIndices[0];
+    const ref = greek[hostIdx]?.ref ?? "";
+    const target = (ref ? inlineByRef.get(ref) : undefined)
+      ?? inlineHosts.find((h) => (h.dataset.unitRef ?? h.dataset.ref ?? "") === ref)
+      ?? inlineHosts[hostIdx];
+    if (!target || target.querySelector(":scope > .tr-inline")) continue;
+    if (ref) inlineByRef.set(ref, target);
+    const inline = el("div", "tr-inline");
+    inline.textContent = txt;
+    target.appendChild(inline);
+  }
 
   const rows: El[] = [];
   const used = new Set<number>();
@@ -621,6 +648,16 @@ export async function openTranslation(
     rafPending = 0;
   };
 
+  if (mobileInline) {
+    panel.classList.add("hidden");
+    return {
+      root: panel,
+      toggle() {
+        closeTranslation();
+      },
+      isOpen: () => true,
+    };
+  }
   panel.classList.remove("hidden");
   document.body.classList.add("translation-open");
   attachDrawerResize(panel, "right"); // shared 8px gutter (idempotent)

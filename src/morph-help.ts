@@ -255,3 +255,32 @@ export function explainParse(p: Parse): string {
   const feats = [p.p, p.f, p.x].filter(Boolean).join(" · ");
   return explainCodes(feats);
 }
+
+/** Chinese gloss for the grammar terms (English-first bilingual help). */
+export const TERM_ZH: Readonly<Record<string, string>> = {
+  N: "名词", V: "动词", P: "分词", A: "形容词", D: "副词", C: "连词",
+  R: "介词", X: "代词", L: "冠词", G: "助词", M: "数词", E: "感叹词", I: "感叹词",
+  nom: "主格", gen: "属格", dat: "与格", acc: "宾格", voc: "呼格", abl: "夺格",
+  masc: "阳性", fem: "阴性", neut: "中性", sg: "单数", pl: "复数", dual: "双数",
+  pres: "现在时", imperf: "未完成时", impf: "未完成时", fut: "将来时",
+  aor: "不定过去时", perf: "完成时", plup: "过去完成时", futperf: "将来完成时",
+  ind: "直陈式", subj: "虚拟式", opt: "祈愿式", imperat: "命令式", inf: "不定式",
+  part: "分词", act: "主动", mid: "中动", pass: "被动", mp: "中被动",
+  "1st": "第一人称", "2nd": "第二人称", "3rd": "第三人称",
+  comp: "比较级", superl: "最高级", indeclform: "无变格",
+  adverbial: "副词性", enclitic: "后附词",
+  epic: "史诗体", homeric: "荷马体", attic: "阿提卡方言", doric: "多利亚方言",
+  ionic: "伊奥尼亚方言", aeolic: "伊奥利亚方言", koine: "通用希腊语",
+  common: "通行方言", poetic: "诗歌用语", prose: "散文用语", contr: "缩约形式",
+  unaugmented: "无增音", redupl: "重叠", attic_redupl: "阿提卡重叠",
+  pres_redupl: "现在时重叠", nu_movable: "可移ν", syll_augment: "音节增音",
+  syncope: "词干缩略", apocope: "词尾截断", raw_preverb: "前缀词未缩约",
+  unasp_preverb: "前缀词去送气", short_subj: "短虚拟式", late: "晚期形式",
+  later: "后起形式", rare: "罕见", iterative: "反复体", frequentat: "频繁体",
+  causal: "使役", diminutive: "指小词", geog_name: "地名",
+  a_priv: "否定前缀ἀ-/ἀν-", art_adj: "冠词或形容词",
+};
+
+export function termZh(code: string): string | undefined {
+  return TERM_ZH[code];
+}

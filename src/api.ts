@@ -204,12 +204,22 @@ export async function loadMorph(forms: string[], onProgress?: ShardProgress): Pr
 export type PriorList = Array<[string, number]>;
 export type PriorMap = Map<string, PriorList>;
 
-export async function loadPriors(forms: string[]): Promise<PriorMap> {
+export async function loadPriors(forms: string[], dir = "data/priors"): Promise<PriorMap> {
   // Priors key elided forms without the apostrophe (ἀλλ' -> αλλ), matching
   // build_priors.surface_key; keep this in sync with parse-rank.priorSurfaceKey.
   const stripped = Array.from(new Set(forms.map(
     (f) => stripAccents(f).replace(/['’ʼʻʽ]/g, ""))));
-  return loadShardMap<never, PriorList>(stripped, "data/priors", (s) => s);
+  return loadShardMap<never, PriorList>(stripped, dir, (s) => s);
+}
+
+/** Sentence-initial positional priors (only surfaces whose line-initial
+ *  preference differs from the overall prior; see build_priors.py). */
+export async function loadInitialPriors(forms: string[]): Promise<PriorMap> {
+  try {
+    return await loadPriors(forms, "data/priors-initial");
+  } catch {
+    return new Map();
+  }
 }
 
 /** Dictionary entries for lemma headwords, keyed by accent-stripped lemma.

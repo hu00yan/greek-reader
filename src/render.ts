@@ -1,12 +1,12 @@
 // Shared interlinear rendering: Greek units (verse lines or prose chunks)
 // with per-word parse cards, controls bar, and the click-for-details panel.
-import { glossLookup, loadCatalog, loadGloss, loadMorph, loadPriors, stripAccents,
+import { glossLookup, loadCatalog, loadGloss, loadInitialPriors, loadMorph, loadPriors, stripAccents,
   type Catalog, type Gloss, type GlossSense, type Parse, type Unit } from "./api";
 import {
   diffTokens, lemmaCount, mergeFeatures, morphClass, splitByMorphClass,
   MORPH_CLASS_LABEL,
 } from "./parse-merge";
-import { lemmaKey, rankParses, scoreParse, type PriorMap } from "./parse-rank";
+import { lemmaKey, priorSurfaceKey, rankParses, scoreParse, type PriorMap } from "./parse-rank";
 import { particleFor, particleRefHref, type Particle } from "./particles";
 import { isLyricMeter, meterFor } from "./meters";
 import { meterNote } from "./meter-notes";
@@ -72,6 +72,8 @@ export interface RenderCtx {
   /** Parse-ranking priors (data/priors, pipeline/build_priors.py): stripped
    *  surface -> [stripped lemma, score] pairs. Absent surface = Morpheus order. */
   prior: PriorMap;
+  /** Sentence-initial positional priors (data/priors-initial). */
+  priorInitial?: PriorMap;
   /** Author register hint: "prose" enables the dialect penalty in the
    *  parse ranking; anything else is neutral. */
   genre?: string;
@@ -269,10 +271,17 @@ export function mergeCtx(
   morph: Map<string, Parse[]>,
   gloss: Map<string, Gloss>,
   prior: PriorMap,
+  priorInitial?: PriorMap,
 ): RenderCtx {
   for (const [k, v] of morph) if (!ctx.morph.has(k)) ctx.morph.set(k, v);
   for (const [k, v] of gloss) if (!ctx.gloss.has(k)) ctx.gloss.set(k, v);
   for (const [k, v] of prior) if (!ctx.prior.has(k)) ctx.prior.set(k, v);
+  if (priorInitial) {
+    if (!ctx.priorInitial) ctx.priorInitial = new Map();
+    for (const [k, v] of priorInitial) {
+      if (!ctx.priorInitial.has(k)) ctx.priorInitial.set(k, v);
+    }
+  }
   return ctx;
 }
 
@@ -305,11 +314,12 @@ export async function prepare(units: Unit[], onProgress?: (done: number, total: 
       lemmas.push(...glossKeys(p.l));
     }
   }
-  const [gloss, prior] = await Promise.all([
+  const [gloss, prior, priorInitial] = await Promise.all([
     loadGloss(lemmas, (d, t) => onProgress?.(morphTotal + d, morphTotal + t)),
     loadPriors(forms),
+    loadInitialPriors(forms),
   ]);
-  return { morph, gloss, prior };
+  return { morph, gloss, prior, priorInitial };
 }
 
 /** Re-render live parse columns against the current context.
@@ -444,6 +454,22 @@ function fillParseCol(col: El, word: string, ctx: RenderCtx): void {
   // Keep the best-ranked lemma first so the collapsed card still leads.
   // Every parse in a group shares one lemma, so they share one score.
   groups.sort((a, b) => scoreParse(b[0], key, ctx) - scoreParse(a[0], key, ctx));
+  // Sentence-initial positional prior: when the reader starts a line at this
+  // word and the treebank shows a different line-initial preference, use it.
+  if (occ && occ.wi === 0 && ctx.priorInitial) {
+    const list = ctx.priorInitial.get(priorSurfaceKey(word));
+    if (list && list.length) {
+      const scoreOf = (g: Parse[]): number => {
+        let best = 0;
+        for (const p of g) {
+          const want = lemmaKey(p.l ?? "");
+          for (const [l, s] of list) if (l === want && s > best) best = s;
+        }
+        return best;
+      };
+      groups.sort((a, b) => scoreOf(b) - scoreOf(a));
+    }
+  }
   let lemmaOrder = applyOccurrenceOrder(groups, choice);
   // Curated editor correction (provenance: editor) — reorder to the known
   // contextual reading, or add the heading when Morpheus lacks it.

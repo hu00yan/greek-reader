@@ -11,6 +11,8 @@ import { loadParticles } from "./particles";
 import { loadMeters } from "./meters";
 import { loadWorkCard, renderWorkCard } from "./workcard";
 import { createSyntaxToggle, loadSyntax, setCurrentSyntax } from "./syntax";
+import { applySentenceView, createSentenceViewToggle, isSentenceViewEnabled, setSentenceViewEnabled } from "./sentence-view";
+import { applySceneView, createSceneViewToggle, hasSpeakerRows, isSceneViewEnabled, setSceneViewEnabled as setSceneViewOn } from "./scene-view";
 import { loadNotes, setCurrentNotesWork } from "./notes";
 import { initDrawerWidth } from "./drawer-resize";
 import { closeLexicon, lexiconButton } from "./lexicon";
@@ -696,6 +698,8 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
       body.classList.add("parses-pending");
       paintPager();
       if (translationWanted) void refreshTranslation();
+      applySentenceView();
+      applySceneView();
     } catch (error) {
       if (!current()) return;
       status.textContent =
@@ -984,7 +988,14 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   if (syntax?.units) {
     setCurrentSyntax(syntax);
     controls.addMenuItem(createSyntaxToggle());
+    controls.addMenuItem(createSentenceViewToggle());
+    if (isSentenceViewEnabled()) setSentenceViewEnabled(true);
+  } else {
+    setCurrentSyntax(null);
+    applySentenceView();
   }
+  if (hasSpeakerRows()) controls.addMenuItem(createSceneViewToggle());
+  if (isSceneViewEnabled()) setSceneViewOn(true);
   if (!patterns?.size) return;
   controls.addToggle(createProsodyToggle(work.id, tlg));
   const practiceBtn = node("button", "menu-item", "Practice scansion (hide marks)") as HTMLButtonElement;

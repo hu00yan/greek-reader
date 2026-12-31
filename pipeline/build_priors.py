@@ -72,6 +72,7 @@ from betacode import shard_key, strip_accents  # noqa: E402
 
 CACHE = os.path.join(REPO, ".cache-treebank")
 OUT = os.path.join(REPO, "public", "data", "priors")
+OUT_INITIAL = os.path.join(REPO, "public", "data", "priors-initial")
 MORPH = os.path.join(REPO, "public", "data", "morph")
 TEXTS = os.path.join(REPO, "public", "data", "texts")
 BASE = ("https://raw.githubusercontent.com/PerseusDL/treebank_data/"
@@ -178,6 +179,23 @@ def fetch_treebank(verbose: bool = True) -> list[str]:
         elif verbose:
             print(f"  WARNING: missing or invalid {name}", flush=True)
     return paths
+
+
+def iter_sentence_initial(paths: list[str]):
+    """Yield (surface_key, lemma_key) for the first content word of each AGDT
+    sentence — positional evidence for line-initial disambiguation."""
+    for path in paths:
+        root = ET.parse(path).getroot()
+        for sent in root.iter("sentence"):
+            for word in sent.iter("word"):
+                postag = (word.get("postag") or "").strip()
+                if postag.startswith("u"):
+                    continue
+                form = word.get("form") or ""
+                lemma = word.get("lemma") or ""
+                if form and lemma:
+                    yield surface_key(form), lemma_key(lemma)
+                break
 
 
 def iter_treebank_words(paths: list[str]):
@@ -316,6 +334,61 @@ def build_priors(
     return out
 
 
+def build_initial_priors(
+    morph: dict[str, list[str]],
+    agdt_pairs: Counter,
+    agdt_lemmas: Counter,
+    initial_pairs: Counter,
+) -> dict[str, list[tuple[str, int]]]:
+    """Sentence-initial ranking for ambiguous surfaces where the positional
+    evidence disagrees with the overall prior (e.g. a word that is usually one
+    lemma mid-line but another at sentence start). Only disagreements ship."""
+    overall = build_priors(morph, Counter(), agdt_pairs, agdt_lemmas)
+    out: dict[str, list[tuple[str, int]]] = {}
+    for surface, keys in morph.items():
+        if len(keys) < 2:
+            continue
+        if not any((surface, k) in initial_pairs for k in keys):
+            continue
+        scored = []
+        for l in keys:
+            n = initial_pairs.get((surface, l), 0)
+            raw = (EVIDENCE_OFFSET + W_SURF * math.log(1 + n)
+                   + W_LEMMA * math.log2(1 + agdt_lemmas.get(l, 0)))
+            scored.append((l, int(round(raw * SCORE_SCALE))))
+        scored.sort(key=lambda x: -x[1])
+        base = overall.get(surface)
+        if base and base[0][0] == scored[0][0]:
+            continue
+        out[surface] = scored
+    return out
+
+
+def write_initial_shards(priors: dict[str, list[tuple[str, int]]]) -> tuple[int, int]:
+    os.makedirs(OUT_INITIAL, exist_ok=True)
+    buckets: dict[str, dict[str, list[list]]] = defaultdict(dict)
+    for surface, entries in priors.items():
+        letter = shard_key(surface)
+        if letter is None:
+            continue
+        buckets[letter][surface] = [[l, sc] for l, sc in entries]
+    written = entries_total = 0
+    for letter, data in sorted(buckets.items()):
+        path = os.path.join(OUT_INITIAL, f"{letter}.json")
+        payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        entries_total += len(data)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                if fh.read() == payload:
+                    continue
+        except OSError:
+            pass
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(payload)
+        written += 1
+    return entries_total, written
+
+
 def write_shards(priors: dict[str, list[tuple[str, int]]]) -> tuple[int, int]:
     os.makedirs(OUT, exist_ok=True)
     buckets: dict[str, dict[str, list[list]]] = defaultdict(dict)
@@ -355,11 +428,18 @@ def main() -> None:
         agdt_pairs[(surface, lemma)] += 1
         agdt_lemmas[lemma] += 1
         n_tb += 1
+    initial_pairs: Counter = Counter()
+    for surface, lemma in iter_sentence_initial(paths):
+        initial_pairs[(surface, lemma)] += 1
 
     morph = load_morph()
     surface_counts = corpus_token_counts()
     priors = build_priors(morph, surface_counts, agdt_pairs, agdt_lemmas)
     n_surf, n_written = write_shards(priors)
+    init_priors = build_initial_priors(morph, agdt_pairs, agdt_lemmas, initial_pairs)
+    n_init, n_init_written = write_initial_shards(init_priors)
+    print(f"initial-position priors: {n_init} surfaces ({len(initial_pairs)} pairs), "
+          f"{n_init_written} shards rewritten")
 
     total_bytes = sum(
         os.path.getsize(os.path.join(OUT, f))
