@@ -48,6 +48,19 @@ function parseRefKey(ref: string): RefPart[] | null {
   return out;
 }
 
+/** Numeric line component of a plain ("117") or scene-prefixed ("1.117",
+ *  "4.1345") ref, ignoring any trailing letter suffix; null otherwise. */
+function refLineNumber(ref: string): number | null {
+  const parts = ref.split(".");
+  const last = parts[parts.length - 1];
+  const m = /^(\d+)[A-Za-z]*$/.exec(last);
+  if (!m) return null;
+  if (parts.length > 1 && !parts.slice(0, -1).every((p) => /^[A-Za-z0-9]+$/.test(p))) {
+    return null;
+  }
+  return Number(m[1]);
+}
+
 /** Compare two refs in the same coordinate shape; null when not comparable. */
 export function compareRefs(a: string, b: string): number | null {
   const ka = parseRefKey(a);
@@ -106,8 +119,39 @@ export function alignTranslationBlocks(
   // Merely missing a handful of lines (Rhesus .71, Joel .71, Agamemnon .63)
   // stays line-aligned so unaligned rows keep their honest placeholder.
   const sparse = workUnitCount >= 20 && trRefs.length < workUnitCount * 0.6;
+  // Greek plays number lines plainly before the first scene change and with
+  // "scene.line" ("1.100") afterwards; finding both shapes means the text is
+  // a drama whose prose translation anchors cover line ranges, not 1:1 lines.
+  const sceneMixed =
+    greek.some((gu) => !!gu.ref && /^\d+\.\d+/.test(gu.ref)) &&
+    greek.some((gu) => !!gu.ref && /^\d+$/.test(gu.ref));
+  const exactRatio = greek.length ? exactHits / greek.length : 1;
   const rangeMode = sparse ||
-    (greek.length > 0 && trRefs.length > 0 && exactHits / greek.length < 0.6);
+    (greek.length > 0 && trRefs.length > 0 && exactRatio < 0.6) ||
+    (sceneMixed && exactRatio < 0.9);
+
+  // English translations of Greek plays mix "1.117" scene-prefixed anchors
+  // with the Greek text's plain "117" refs (Antigone, Medea, Alcestis …).
+  // Exact-shape lookup misses those and leaves whole scenes attached to an
+  // older anchor, so fall back to comparing the trailing line number.
+  const looseCompare = (a: string, b: string): number | null => {
+    const exact = compareRefs(a, b);
+    if (exact !== null) return exact;
+    const na = refLineNumber(a);
+    const nb = refLineNumber(b);
+    if (na === null || nb === null) return null;
+    return na === nb ? 0 : na < nb ? -1 : 1;
+  };
+  const looseByLine = new Map<number, number[]>();
+  for (let j = 0; j < trRefs.length; j++) {
+    const r = trRefs[j];
+    if (!r) continue;
+    const n = refLineNumber(r);
+    if (n === null) continue;
+    const arr = looseByLine.get(n);
+    if (arr) arr.push(j);
+    else looseByLine.set(n, [j]);
+  }
 
   let trKeys: Array<RefPart[] | null> | null = null;
   const findPreceding = (ref: string): number => {
@@ -120,9 +164,9 @@ export function alignTranslationBlocks(
       const r = trRefs[j];
       const tk = trKeys[j];
       if (!r || !tk) continue;
-      const cmp = compareRefs(r, ref);
+      const cmp = looseCompare(r, ref);
       if (cmp === null || cmp > 0) continue;
-      if (best < 0 || compareRefs(r, bestRef) === 1) {
+      if (best < 0 || looseCompare(r, bestRef) === 1) {
         best = j;
         bestRef = r;
       }
@@ -137,6 +181,11 @@ export function alignTranslationBlocks(
     if (gu.ref) {
       const matches = exactByRef.get(gu.ref);
       if (matches) j = matches[gu.occurrence ?? 0] ?? -1;
+      if (j < 0 && rangeMode) {
+        const n = refLineNumber(gu.ref);
+        const loose = n === null ? undefined : looseByLine.get(n);
+        if (loose) j = loose[gu.occurrence ?? 0] ?? -1;
+      }
     }
     if (j < 0 && rangeMode && gu.ref) j = findPreceding(gu.ref);
     const last = blocks[blocks.length - 1];

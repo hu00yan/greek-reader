@@ -590,7 +590,7 @@ export async function openTranslation(
     if (!panel || panel.classList.contains("hidden")) return;
     if (!rows.length) return;
     // nearest Greek unit to the viewport focus line
-    const greekRows = document.querySelectorAll(".line, .prose-unit");
+    const greekRows = document.querySelectorAll(".reader-body > .line, .reader-body > .prose-unit");
     if (!greekRows.length) return;
     const fy = FOCUS_Y();
     let best = 0;

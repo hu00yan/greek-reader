@@ -108,6 +108,16 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-31 13:35 CST: Translation alignment fix after Tenghu's Antigone
+  report: English anchors use scene-prefixed refs ("1.117", "4.1345") while
+  Greek lines are often plain ("117"); exact-shape lookup missed those and
+  attached whole scenes to an older anchor. `alignTranslationBlocks` now
+  compares the trailing line number when shapes differ (range-mode works
+  only), and Greek plays with mixed plain/scene-prefixed refs (Agamemnon,
+  Rhesus) are treated as range-anchored so their translations cover every
+  line instead of leaving placeholders. Drawer scroll sync is scoped to the
+  reader body's rows. New unit test covers the Antigone anchor shape.
+
 - 2026-12-31 13:10 CST: Do-all batch from Tenghu's "全做了":
   sentence-initial context priors (`pipeline/build_priors.py` writes
   `public/data/priors-initial/*.json`, 151 surfaces / 7040 pairs, loaded by

@@ -81,6 +81,16 @@ is(omitted.rangeMode, false, "70% coverage stays line-aligned, not range mode");
 is(omitted.blocks[25], { trIndex: -1, greekIndices: [25] },
   "line missing from a line-aligned translation keeps its placeholder");
 
+console.log("alignTranslationBlocks — scene-prefixed anchors (Antigone shape)");
+const antigone = alignTranslationBlocks(
+  Array.from({ length: 20 }, (_, i) => ({ ref: String(i + 1) })),
+  ["1", "1.5", "2.10", "2.15"],
+  20,
+);
+is(antigone.rangeMode, true, "sparse scene-prefixed anchors trigger range mode");
+is(antigone.blocks.map((b) => b.greekIndices.length), [4, 5, 5, 6],
+  "scene-prefixed anchors cover the plain Greek line numbers under each scene anchor");
+
 console.log("blockRefLabel");
 is(blockRefLabel(["1", "2", "4"]), "1–4", "range label spans first to last");
 is(blockRefLabel(["1.2"]), "1.2", "single ref");
