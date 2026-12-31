@@ -18,9 +18,13 @@ const KEY = "greek-reader.vocab";
 
 export type VocabMode = "highlight-unknown" | "off";
 
+export type VocabLevel = 1 | 2 | 3; // 1 陌生/unknown, 2 学习中/learning, 3 熟悉/known
+
 export interface VocabEntry {
   lemma?: string;
   ts: number;
+  /** 1 unknown · 2 learning · 3 known (old entries without a level are 3). */
+  level?: VocabLevel;
 }
 
 interface VocabData {
@@ -67,13 +71,38 @@ function save(): void {
 }
 
 export function isKnown(stripped: string): boolean {
-  return Object.prototype.hasOwnProperty.call(load().known, stripped);
+  const e = load().known[stripped];
+  return !!e && (e.level ?? 3) === 3;
+}
+
+export function isLearning(stripped: string): boolean {
+  const e = load().known[stripped];
+  return !!e && (e.level ?? 3) === 2;
+}
+
+export function getWordLevel(stripped: string): 1 | 2 | 3 {
+  const e = load().known[stripped];
+  if (!e) return 1;
+  return (e.level ?? 3) as VocabLevel;
+}
+
+export function setWordLevel(stripped: string, level: VocabLevel, lemma?: string): void {
+  const d = load();
+  const prev = d.known[stripped];
+  if (level === 1 && !lemma) {
+    delete d.known[stripped];
+  } else {
+    d.known[stripped] = {
+      lemma: lemma ?? prev?.lemma,
+      ts: Date.now(),
+      level,
+    };
+  }
+  save();
 }
 
 export function markKnown(stripped: string, lemma?: string): void {
-  const d = load();
-  d.known[stripped] = { lemma: lemma || undefined, ts: Date.now() };
-  save();
+  setWordLevel(stripped, 3, lemma);
 }
 
 export function unmarkKnown(stripped: string): void {
@@ -161,8 +190,8 @@ export function refreshChip(): void {
   }
   chipEl.hidden = false;
   chipEl.textContent = mode === "off"
-    ? `${total} words`
-    : `unknown ${unknown} / ${total}`;
+    ? `${total} words · this page`
+    : `unknown ${unknown} / ${total} · this page`;
 }
 
 /** Apply the current mode's dimming to every word span on screen.
@@ -174,8 +203,12 @@ export function applyClasses(): void {
   document.querySelectorAll<HTMLElement>(".greek-line .w:not(.speaker)").forEach((sp) => {
     const key = sp.dataset.stripped ?? "";
     const known = !!key && isKnown(key);
+    const learning = !!key && isLearning(key);
     sp.classList.toggle("vk", mode === "highlight-unknown" && known);
-    sp.closest(".wgroup")?.classList.toggle("is-known", known);
+    sp.classList.toggle("vl", mode === "highlight-unknown" && learning);
+    const group = sp.closest(".wgroup");
+    group?.classList.toggle("is-known", known);
+    group?.classList.toggle("is-learning", learning);
   });
   refreshChip();
 }
@@ -211,8 +244,21 @@ export function vocabMenuItems(): El[] {
         if (key && !isKnown(key)) forms.add(key);
       });
     confirmModal(forms.size, () => {
-      for (const f of forms) markKnown(f, undefined);
+      const prev: Record<string, VocabEntry | undefined> = {};
+      for (const f of forms) {
+        prev[f] = load().known[f] ? { ...load().known[f] } : undefined;
+        markKnown(f, undefined);
+      }
       applyClasses();
+      showUndoToast(`${forms.size} word form${forms.size === 1 ? "" : "s"} marked known`, () => {
+        const d = load();
+        for (const f of forms) {
+          if (prev[f]) d.known[f] = prev[f]!;
+          else delete d.known[f];
+        }
+        save();
+        applyClasses();
+      });
     });
   });
   out.push(markAll);
@@ -298,6 +344,13 @@ export function openVocabPanel(): void {
   close.addEventListener("click", () => panel.remove());
   head.appendChild(close);
   panel.appendChild(head);
+  const actions = el("div", "vocab-panel-actions");
+  const ankiBtn = el("button", "vocab-anki-btn", "Export Anki CSV") as HTMLButtonElement;
+  ankiBtn.type = "button";
+  ankiBtn.title = "Download the learning/known list as a CSV for Anki import";
+  ankiBtn.addEventListener("click", exportAnkiCsv);
+  actions.appendChild(ankiBtn);
+  panel.appendChild(actions);
   const note = el("p", "star-panel-empty");
   const filterInp = el("input", "vocab-filter") as HTMLInputElement;
   filterInp.type = "search";
@@ -352,6 +405,8 @@ export function openVocabPanel(): void {
         openLexicon(label);
       });
       row.appendChild(word);
+      const lvl = entry.level ?? 3;
+      if (lvl === 2) row.appendChild(el("span", "vocab-lvl learning", "学习中"));
       const rm = el("button", "star-rm", "✕") as HTMLButtonElement;
       rm.type = "button";
       rm.title = "Remove from known words";
@@ -390,6 +445,47 @@ export function openVocabPanel(): void {
 }
 
 /** Explicit-click confirmation modal for bulk marking. */
+let undoToastTimer = 0;
+function showUndoToast(text: string, undo: () => void): void {
+  document.querySelector(".vocab-undo")?.remove();
+  const toast = el("div", "vocab-undo");
+  toast.setAttribute("role", "status");
+  toast.appendChild(el("span", undefined, text));
+  const btn = el("button", "vocab-undo-btn", "Undo") as HTMLButtonElement;
+  btn.type = "button";
+  btn.addEventListener("click", () => {
+    undo();
+    toast.remove();
+  });
+  toast.appendChild(btn);
+  document.body.appendChild(toast);
+  window.clearTimeout(undoToastTimer);
+  undoToastTimer = window.setTimeout(() => toast.remove(), 6000);
+}
+
+/** Download the vocabulary list as an Anki-friendly CSV (front, back). */
+export function exportAnkiCsv(): void {
+  const d = load();
+  const rows: string[] = ["Front,Back"];
+  for (const [form, e] of Object.entries(d.known)) {
+    const level = e.level ?? 3;
+    if (level < 2) continue;
+    const front = form;
+    const back = [e.lemma ? `lemma: ${e.lemma}` : "", level === 2 ? "status: learning" : "status: known"]
+      .filter(Boolean).join(" · ");
+    const esc = (v: string): string => `"${v.replace(/"/g, '""')}"`;
+    rows.push(`${esc(front)},${esc(back)}`);
+  }
+  const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "greek-reader-vocab.csv";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 function confirmModal(uniqueCount: number, onConfirm: () => void): void {
   if (uniqueCount === 0) return;
   const backdrop = el("div", "modal-backdrop");

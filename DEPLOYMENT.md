@@ -108,6 +108,22 @@ Note: no Functions support → degraded-offline mode if `functions/api/morph.ts`
 
 ## Status log
 
+- 2026-12-31 12:55 CST: Reading-plan batch from Tenghu's agreed decisions:
+  curated editor corrections (εἴθ'→εἴθε with gloss, Ἀργοῦς→Ἀργώ, Medea 1
+  σκάφος→hull) with ✎ editor provenance badge; four-layer word panel
+  (In this line / Core meaning / Full LSJ) + ambiguity & machine/LSJ badges;
+  Smyth grammar links per feature (cases → §§376–380, other terms → Smyth
+  text); human-readable POS tags; "5 analyses" plural fix; three-level vocab
+  (陌生/学习中/熟悉) with undo toast on Mark page known and Anki CSV export;
+  home guide now hides 7 days and re-opens from a footer link; Paste & Parse
+  moved to a header link (big card removed); toolbar range opens a jump box;
+  reader find shows a results panel (ref + context, click to jump); mobile
+  bottom-sheet word card, tap-ref line actions, 44vw word groups; scansion
+  symbols explain their syllable on click (long by nature/position) with a
+  Practice toggle in ⋯; two more themes (Parchment, Sage), Greek font choice,
+  line-height and page-width sliders in Aa. Checks: tsc, 5 unit suites,
+  vite build, Playwright desktop + 390×844 probes.
+
 - 2026-12-31 12:40 CST: Gloss fallback for Morpheus aorist-middle lemmas
   (-αμαι → LSJ -ομαι: διαπέταμαι → διαπέτομαι "fly through", Medea 1 now has
   a gloss), double-click and touch long-press on a word copy it with a toast;

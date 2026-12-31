@@ -311,6 +311,45 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   findWrap.append(findInput, findNext, findInfo);
   controls.addSearch(findWrap);
 
+  // Independent results list (does not lengthen the reading page): every hit
+  // with its ref + Greek context; clicking a row jumps to that hit.
+  const findPanel = node("div", "find-results") as HTMLElement;
+  findPanel.hidden = true;
+  findPanel.setAttribute("aria-label", "Search results");
+  document.body.appendChild(findPanel);
+  const closeFindPanel = (): void => { findPanel.hidden = true; };
+  const paintFindPanel = (): void => {
+    if (!matches.length) { findPanel.hidden = true; return; }
+    findPanel.replaceChildren();
+    const head = node("div", "find-results-head");
+    head.appendChild(node("span", "", `${matches.length} match${matches.length === 1 ? "" : "es"} in this work`));
+    const close = node("button", "close-btn", "×");
+    close.type = "button";
+    close.setAttribute("aria-label", "Close search results");
+    close.addEventListener("click", closeFindPanel);
+    head.appendChild(close);
+    findPanel.appendChild(head);
+    const list = node("div", "find-results-list");
+    matches.slice(0, 120).forEach((m, i) => {
+      const row = node("button", "find-result" + (i === matchAt ? " is-current" : "")) as HTMLButtonElement;
+      row.type = "button";
+      const u = units[m.unit];
+      const ref = node("span", "find-result-ref", u?.domRef ?? u?.ref ?? String(m.unit + 1));
+      const words = u?.words ?? [];
+      const ctx = words.slice(Math.max(0, m.word - 3), m.word + m.len + 4).join(" ");
+      const ctxEl = node("span", "find-result-ctx", ctx);
+      ctxEl.lang = "grc";
+      row.append(ref, ctxEl);
+      row.addEventListener("click", () => { void jumpToMatch(i); });
+      list.appendChild(row);
+    });
+    if (matches.length > 120) {
+      list.appendChild(node("p", "find-results-more", `+${matches.length - 120} more — use Next`));
+    }
+    findPanel.appendChild(list);
+    findPanel.hidden = false;
+  };
+
   let matches: TextMatch[] = [];
   let matchAt = 0;
   let findSeq = 0;
@@ -348,6 +387,11 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     if (!matches.length || busy || !current()) return;
     matchAt = ((idx % matches.length) + matches.length) % matches.length;
     const m = matches[matchAt];
+    if (!findPanel.hidden) {
+      findPanel.querySelectorAll<HTMLElement>(".find-result").forEach((r, i) => {
+        r.classList.toggle("is-current", i === matchAt);
+      });
+    }
     const row = body.querySelector<HTMLElement>(`[data-idx="${m.unit}"]`);
     clearFindMarks();
     if (!row) {
@@ -390,6 +434,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
       matches = [];
       findInfo.textContent = "";
       clearFindMarks();
+      paintFindPanel();
       return;
     }
     if (next && matches.length) {
@@ -407,8 +452,10 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     matches = findMatches(units, q);
     if (!matches.length) {
       paintFindInfo();
+      paintFindPanel();
       return;
     }
+    paintFindPanel();
     await jumpToMatch(0);
   };
   const submitFind = (): void => {
@@ -446,6 +493,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
       findInfo.textContent = "";
       findInput.dataset.lastQuery = "";
       clearFindMarks();
+      paintFindPanel();
     }
   });
 
@@ -804,6 +852,52 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     if (!target) return;
     location.hash = `#/${tlg}/${work.id}?ref=${encodeURIComponent(target)}`;
   };
+
+  // Clicking the range ("1–30 / 1,399") in the toolbar opens a jump box so the
+  // reader never has to scroll to the bottom pager to move to a line.
+  const openJumpBox = (): void => {
+    document.querySelector(".jump-modal-backdrop")?.remove();
+    const backdrop = node("div", "ai-modal-backdrop jump-modal-backdrop");
+    const card = node("div", "ai-modal jump-modal");
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-label", "Jump to line");
+    card.appendChild(node("h2", "", "Jump to line"));
+    const hint = node("p", "ai-hint", `Reference (e.g. 1.24) — up to ${work.unitCount.toLocaleString()} units`);
+    card.appendChild(hint);
+    const inp = node("input", "jump-modal-input") as HTMLInputElement;
+    inp.type = "text";
+    inp.placeholder = "1.24";
+    inp.autocomplete = "off";
+    inp.spellcheck = false;
+    inp.setAttribute("aria-label", "Line reference");
+    card.appendChild(inp);
+    const row = node("div", "ai-btn-row");
+    const go = node("button", "ai-primary", "Go") as HTMLButtonElement;
+    go.type = "button";
+    const cancel = node("button", "ai-secondary", "Close") as HTMLButtonElement;
+    cancel.type = "button";
+    row.append(go, cancel);
+    card.appendChild(row);
+    backdrop.appendChild(card);
+    document.body.appendChild(backdrop);
+    const submit = (): void => {
+      const v = inp.value.trim();
+      if (!v) return;
+      backdrop.remove();
+      location.hash = `#/${tlg}/${work.id}?ref=${encodeURIComponent(v)}`;
+    };
+    go.addEventListener("click", submit);
+    cancel.addEventListener("click", () => backdrop.remove());
+    backdrop.addEventListener("mousedown", (ev) => { if (ev.target === backdrop) backdrop.remove(); });
+    inp.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); submit(); }
+    });
+    inp.focus();
+  };
+  controls.root.querySelector<HTMLElement>(".range-label")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    openJumpBox();
+  });
   let saveTimer = 0;
   const onScroll = () => {
     clearTimeout(saveTimer);
@@ -840,6 +934,7 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
     document.removeEventListener("keydown", onReaderKey);
     document.removeEventListener("keyup", onReaderKeyUp);
     setHoldAll(false);
+    findPanel.remove();
     translationVersion++;
   };
   await Promise.all([loadParticles().catch(() => {}), loadMeters().catch(() => {}), loadNotes(tlg, work.id).catch(() => null)]);
@@ -892,6 +987,18 @@ async function reader(work: CatalogWork, author: CatalogAuthor, tlg: string, ref
   }
   if (!patterns?.size) return;
   controls.addToggle(createProsodyToggle(work.id, tlg));
+  const practiceBtn = node("button", "menu-item", "Practice scansion (hide marks)") as HTMLButtonElement;
+  practiceBtn.type = "button";
+  practiceBtn.title = "Hide the scansion marks; click each syllable to reveal and check it";
+  practiceBtn.setAttribute("aria-pressed", "false");
+  practiceBtn.addEventListener("click", () => {
+    const on = document.body.classList.toggle("scansion-practice");
+    practiceBtn.setAttribute("aria-pressed", String(on));
+    practiceBtn.classList.toggle("is-on", on);
+    document.querySelectorAll(".scan-u.revealed").forEach((n) => n.classList.remove("revealed"));
+    if (on) { controls.root.querySelector<HTMLButtonElement>("#ctl-meter")?.click(); }
+  });
+  controls.addMenuItem(practiceBtn);
   // rows painted before data arrived (page 1) get their scans now
   ensureScansionDOM();
   requestAnimationFrame(() => alignAllScansions());
@@ -903,6 +1010,10 @@ window.addEventListener("hashchange", () => void go());
 // Modals keep their own Escape handlers and take precedence while present.
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || event.defaultPrevented) return;
+  const jumpModal = document.querySelector<HTMLElement>(".jump-modal-backdrop");
+  if (jumpModal) { jumpModal.remove(); return; }
+  const findRes = document.querySelector<HTMLElement>(".find-results");
+  if (findRes && !findRes.hidden) { findRes.hidden = true; return; }
   if (document.querySelector(".ai-modal-backdrop")) return;
   const plainModal = document.querySelector<HTMLElement>(".modal-backdrop");
   if (plainModal) { plainModal.remove(); return; }

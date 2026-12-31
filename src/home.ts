@@ -12,18 +12,22 @@ import { findConcordance } from "./concordance";
 
 const GUIDE_KEY = "greek-reader.guide.dismissed";
 
-/** Compact how-to-read card. Dismiss persists; nothing else depends on it. */
+const GUIDE_HIDE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Compact how-to-read card. Dismiss hides it for 7 days (not forever) and
+ *  the footer link “How to read” brings it back at any time. */
 function guideCard(): HTMLElement {
   const card = el("div", "card guide-card");
-  if (storage.getItem(GUIDE_KEY) === "1") card.hidden = true;
+  const dismissed = Number(storage.getItem(GUIDE_KEY) ?? "0");
+  if (dismissed && Date.now() - dismissed < GUIDE_HIDE_MS) card.hidden = true;
   const head = el("div", "guide-head");
   head.appendChild(el("div", "title", "How to read"));
   const x = el("button", "guide-x", "×") as HTMLButtonElement;
   x.type = "button";
   x.setAttribute("aria-label", "Dismiss guide");
-  x.title = "Dismiss";
+  x.title = "Hide for 7 days (re-open from the “How to read” link in the footer)";
   x.addEventListener("click", () => {
-    storage.setItem(GUIDE_KEY, "1");
+    storage.setItem(GUIDE_KEY, String(Date.now()));
     card.hidden = true;
   });
   head.appendChild(x);
@@ -77,6 +81,10 @@ export function renderHome(app: HTMLElement): void {
   input.autocomplete = "off";
   input.spellcheck = false;
   searchWrap.appendChild(input);
+  const pasteLink = el("a", "home-nav-link", "Paste & Parse") as HTMLAnchorElement;
+  pasteLink.href = "#/paste";
+  pasteLink.title = "Analyse any Greek text you paste";
+  searchWrap.appendChild(pasteLink);
   searchWrap.appendChild(themeControl());
   searchWrap.appendChild(lexiconButton());
   // no visible "/" button here — the shortcut lives in the document
@@ -125,19 +133,18 @@ export function renderHome(app: HTMLElement): void {
   count.setAttribute("aria-live", "polite");
   app.appendChild(count);
 
-  // ---- paste card ----
-  const cards = el("div", "cards");
-  const pasteCard = el("a", "card") as HTMLAnchorElement;
-  pasteCard.href = "#/paste";
-  pasteCard.appendChild(el("div", "title", "Paste & Parse"));
-  pasteCard.appendChild(
-    el("div", "meta", "Analyse any Greek text you paste, on the fly."),
-  );
-  cards.appendChild(pasteCard);
-  app.appendChild(cards);
-
-  // footer: about / sources & licenses
+  // footer: how-to-read (re-opens the guide) / about · sources & licenses
   const footer = el("p", "about-footer");
+  const guideLink = el("button", "guide-reopen", "How to read") as HTMLButtonElement;
+  guideLink.type = "button";
+  guideLink.title = "Show the three-step reading guide again";
+  guideLink.addEventListener("click", () => {
+    storage.setItem(GUIDE_KEY, "0");
+    const g = app.querySelector<HTMLElement>(".guide-card");
+    if (g) g.hidden = false;
+  });
+  footer.appendChild(guideLink);
+  footer.appendChild(document.createTextNode(" · "));
   footer.appendChild(aboutLink());
   app.appendChild(footer);
 

@@ -23,14 +23,15 @@ import {
 } from "./notes";
 export { diffTokens, lemmaCount, mergeFeatures };
 export type { Gloss };
-import { applyClasses, attachChip, isKnown, markKnown, vocabMenuItems, unmarkKnown } from "./vocab";
+import { applyClasses, attachChip, getWordLevel, isKnown, markKnown, setWordLevel, vocabMenuItems, unmarkKnown } from "./vocab";
 import { copyLinkButtonFor, openStarPanel, starButtonFor } from "./bookmarks";
 import { fetchHomerEntries, HOMER_DICTS, isHomerActive, openLexicon,
   lexiconButton } from "./lexicon";
 import { themeControl } from "./theme";
+import { readerAppearanceControls } from "./appearance";
 import { speakGreek, stopTTS, pauseTTS, resumeTTS, speakQueue, onTTSStatus, getTTSStatus, isUnitActive, stopUnit, getTtsRate, setTtsRate, TTS_RATES } from "./tts";
 import {
-  getProsodyRaw, isProsodyEnabled, scansionForUnit, onProsodyToggle,
+  getProsodyRaw, isProsodyEnabled, scansionForUnit, onProsodyToggle, syllabify,
 } from "./prosody";
 import { storage } from "./storage";
 import {
@@ -48,7 +49,9 @@ import {
   parseHasFeature,
 } from "./feature-highlight";
 import { createAiAssistBlock, openAiActionMenu } from "./ai-assist";
-import { explainCodes, featsTitle } from "./morph-help";
+import { findCorrection, type Correction } from "./corrections";
+import { smythLinks } from "./smyth";
+import { explainCodes, featsTitle, POS_LEGEND } from "./morph-help";
 import { openGrammarHelp } from "./grammar-help";
 import { markLayerClosed, markLayerOpen } from "./overlay-stack";
 import { getNote, hasNote, setNote } from "./unit-notes";
@@ -364,6 +367,16 @@ export function displayLemma(parses: Parse[]): string {
   return parses[0]?.l || "?";
 }
 
+const POS_LABEL: Record<string, string> = Object.fromEntries(POS_LEGEND);
+
+function posTag(p: Parse): El | null {
+  const label = POS_LABEL[p.p] ?? "";
+  if (!label) return null;
+  const span = el("span", "pos-tag", label);
+  span.title = `part of speech: ${label}`;
+  return span;
+}
+
 /** Stable per-candidate signature used to pin one analysis to an occurrence. */
 function groupSignature(group: Parse[]): string {
   return parseSignature(
@@ -431,14 +444,31 @@ function fillParseCol(col: El, word: string, ctx: RenderCtx): void {
   // Keep the best-ranked lemma first so the collapsed card still leads.
   // Every parse in a group shares one lemma, so they share one score.
   groups.sort((a, b) => scoreParse(b[0], key, ctx) - scoreParse(a[0], key, ctx));
-  const lemmaOrder = applyOccurrenceOrder(groups, choice);
+  let lemmaOrder = applyOccurrenceOrder(groups, choice);
+  // Curated editor correction (provenance: editor) — reorder to the known
+  // contextual reading, or add the heading when Morpheus lacks it.
+  const corr = findCorrection(word, occ?.wk ?? "", occ?.ref ?? "");
+  if (corr) {
+    const target = lemmaGroupKey(corr.lemma);
+    const idx = lemmaOrder.findIndex((g) =>
+      lemmaGroupKey(g[0].l) === target || lemmaGroupKey(displayLemma(g)) === target);
+    if (idx > 0) {
+      const out = lemmaOrder.slice();
+      const [picked] = out.splice(idx, 1);
+      out.unshift(picked);
+      lemmaOrder = out;
+    } else if (idx < 0) {
+      const synth: Parse = { l: corr.lemma, p: corr.pos ?? "", f: corr.feats ?? "", x: "" };
+      lemmaOrder = [[synth], ...lemmaOrder];
+    }
+  }
 
   // Collapsed is the DEFAULT for every word, whether or not there is more
   // than one candidate: it shows the best lemma, its first sense only, and a
   // "+N" chip when alternatives exist. Morphology density 4+ (or hold-Shift)
   // expands every column into all candidates.
   if (!wantsExpandedCandidates() && !expandedForms.has(key)) {
-    parseCard(lemmaOrder[0], ctx, col, occ, choice);
+    parseCard(lemmaOrder[0], ctx, col, occ, choice, corr);
     const n = lemmaOrder.length - 1;
     if (n > 0) {
       const chip = el("button", "more-chip", `+${n}`) as HTMLButtonElement;
@@ -461,7 +491,7 @@ function fillParseCol(col: El, word: string, ctx: RenderCtx): void {
   const showClass = lemmaOrder.length > new Set(
     lemmaOrder.map((g) => lemmaGroupKey(g[0].l))).size;
   for (const group of lemmaOrder) {
-    for (const node of candidateRow(group, ctx, showClass, occ, choice)) {
+    for (const node of candidateRow(group, ctx, showClass, occ, choice, corr)) {
       col.appendChild(node);
     }
   }
@@ -557,6 +587,7 @@ function candidateRow(
   showClass = false,
   occ: OccCtx | null = null,
   choice?: OccurrenceChoice,
+  corr?: Correction | null,
 ): El[] {
   const p = group[0];
   const row = el("div", "pcard cand-row");
@@ -565,6 +596,13 @@ function candidateRow(
   if (pinned) row.classList.add("is-pinned");
   const head = el("div", "cand-head");
   head.appendChild(el("span", "lemma", displayLemma(group)));
+  const pt = posTag(p);
+  if (pt) head.appendChild(pt);
+  if (corr && lemmaGroupKey(displayLemma(group)) === lemmaGroupKey(corr.lemma)) {
+    const badge = el("span", "prov-badge editor", "✎ editor");
+    badge.title = corr.note;
+    head.appendChild(badge);
+  }
   // When the same lemma appears on another row in a different word class,
   // name the class so the two rows are not read as a duplicate.
   if (showClass) {
@@ -603,7 +641,11 @@ function candidateRow(
     featsEl.title = featsTitle(feats);
     row.appendChild(featsEl);
   }
-  row.append(...glossNodes(glossLookup(ctx.gloss, p.l), p.l, occ, choice));
+  let g = glossLookup(ctx.gloss, p.l);
+  if (corr?.gloss && lemmaGroupKey(displayLemma(group)) === lemmaGroupKey(corr.lemma)) {
+    g = { u: corr.lemma, g: corr.gloss, senses: [{ n: "", text: corr.gloss }] };
+  }
+  row.append(...glossNodes(g, p.l, occ, choice));
   return [row];
 }
 
@@ -634,6 +676,7 @@ function parseCard(
   col: El,
   occ: OccCtx | null = null,
   choice?: OccurrenceChoice,
+  corr?: Correction | null,
 ): void {
   const p = group[0];
   const card = el("div", "pcard");
@@ -641,6 +684,13 @@ function parseCard(
   if (choice?.parse && choice.parse === sig) card.classList.add("is-pinned");
   const head = el("div", "cand-head");
   head.appendChild(el("span", "lemma", displayLemma(group)));
+  const pt = posTag(p);
+  if (pt) head.appendChild(pt);
+  if (corr && lemmaGroupKey(displayLemma(group)) === lemmaGroupKey(corr.lemma)) {
+    const badge = el("span", "prov-badge editor", "✎ editor");
+    badge.title = corr.note;
+    head.appendChild(badge);
+  }
   card.appendChild(head);
   const feats = mergeFeatures(group).join(" · ");
   if (feats) {
@@ -648,7 +698,11 @@ function parseCard(
     featsEl.title = featsTitle(feats);
     card.appendChild(featsEl);
   }
-  const nodes = glossNodes(glossLookup(ctx.gloss, p.l), p.l, occ, choice);
+  let g = glossLookup(ctx.gloss, p.l);
+  if (corr?.gloss && lemmaGroupKey(displayLemma(group)) === lemmaGroupKey(corr.lemma)) {
+    g = { u: corr.lemma, g: corr.gloss, senses: [{ n: "", text: corr.gloss }] };
+  }
+  const nodes = glossNodes(g, p.l, occ, choice);
   // Always emit a gloss node so the hide-gloss density and the card height
   // stay predictable; only the displayed layers are conditional.
   if (nodes.length) card.append(...nodes);
@@ -864,7 +918,12 @@ export function renderUnits(
     const showRef = kind === "verse" ? !!unit.ref : !!(unit.ref && (baseIndex + uIdx) % 5 === 0);
     if (showRef && domRef) {
       const refEl = el("span", kind === "verse" ? "ref-label" : "ref-badge", domRef);
-      if (kind === "verse") refEl.title = `ref ${domRef}`;
+      if (kind === "verse") refEl.title = `ref ${domRef} — tap to show line actions`;
+      refEl.classList.add("ref-tap");
+      refEl.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        row.classList.toggle("actions-open");
+      });
       head.appendChild(refEl);
     }
     const meter = kind === "verse" && currentMeterKey
@@ -1813,7 +1872,7 @@ export function renderControls(crumbsText: string, onBack: () => void): Controls
   minus.addEventListener("click", () => setGreekSize(greekSize() - 0.15));
   plus.addEventListener("click", () => setGreekSize(greekSize() + 0.15));
   sizeRow.append(minus, plus);
-  aa.pop.append(sizeRow, themeControl());
+  aa.pop.append(sizeRow, themeControl(), readerAppearanceControls());
 
   // Vocab menu
   const vocab = menuWrap("Vocab", "vocab-menu", { title: "Known-word tools" });
@@ -2079,6 +2138,67 @@ export function renderControls(crumbsText: string, onBack: () => void): Controls
   };
   return controls;
 }
+
+/* ---------------- interactive scansion explanation ---------------- */
+
+const LONG_VOWELS = /[ηω]|[αεηιουω][ιυ]/;
+const DIPHTHONG_LETTERS = /(αι|ει|οι|υι|αυ|ευ|ου|ηυ)/;
+
+function explainSyllable(sylText: string, symbol: string, word: string): string {
+  const t = sylText.normalize("NFD").replace(/\p{Mn}+/gu, "").toLowerCase();
+  const sym = symbol.trim();
+  const mark = sym === "¯" ? "long (—)" : sym === "∪" ? "short (⏑)" : sym === "×" ? "anceps (×)" : sym;
+  let why = "";
+  if (sym === "×") {
+    why = "a final syllable: anceps, either long or short in metre";
+  } else if (sym === "¯") {
+    if (LONG_VOWELS.test(t) || DIPHTHONG_LETTERS.test(t)) {
+      why = "long by nature — its vowel is long or a diphthong";
+    } else {
+      why = "long by position — the syllable is closed (ends in a consonant or consonant pair)";
+    }
+  } else if (sym === "∪") {
+    why = "short — open syllable with a short vowel";
+  }
+  return `“${sylText || word}” in ${word}: ${mark}${why ? " — " + why : ""}`;
+}
+
+function explainWordRun(word: string, symbolRun: string, sylText: string): string {
+  const parts = syllabify(word);
+  const syms = Array.from(symbolRun.trim());
+  if (parts.length === syms.length && parts.length > 1) {
+    const bits = parts.map((syl, i) => {
+      const sym = syms[i];
+      const kind = sym === "¯" ? "long" : sym === "∪" ? "short" : sym === "×" ? "anceps" : sym;
+      return `${syl} ${sym} (${kind})`;
+    });
+    return `${word}: ${bits.join(" · ")}`;
+  }
+  return explainSyllable(sylText, symbolRun, word);
+}
+
+document.addEventListener("click", (ev) => {
+  const su = (ev.target as HTMLElement | null)?.closest?.<HTMLElement>(".wscan .scan-u");
+  if (!su) return;
+  const group = su.closest<HTMLElement>(".wgroup");
+  const word = group?.querySelector<HTMLElement>(".w")?.textContent ?? "";
+  let sylText = word;
+  const sy = su.dataset.sy;
+  if (sy !== undefined && group) {
+    const syl = group.querySelector<HTMLElement>(`.syl[data-sy="${sy}"]`);
+    if (syl?.textContent) sylText = syl.textContent;
+  } else if (word) {
+    // approximate row: one symbol run per word — use the whole word
+    sylText = word;
+  }
+  if (document.body.classList.contains("scansion-practice")) {
+    su.classList.toggle("revealed");
+  }
+  const run = su.textContent ?? "";
+  showToast(Array.from(run.trim()).length > 1
+    ? explainWordRun(word, run, sylText)
+    : explainSyllable(sylText, run, word));
+});
 
 /* ---------------- hover linkage & feature highlighting ---------------- */
 
@@ -2843,10 +2963,47 @@ function openPanel(span: El, word: string, ctx: RenderCtx, unitRef = "", wordIdx
       markKnown(stripped, bestLemma);
     }
     paintV();
+    paintLevels();
     applyClasses();
   });
   paintV();
   vrow.appendChild(vbtn);
+
+  // Three-level vocabulary state: 陌生 (1) · 学习中 (2) · 熟悉 (3).
+  // Learning shows in the known-incidence UI and is exported to Anki.
+  const lvlWrap = el("span", "vocab-levels");
+  const lvlBtns: Array<[1 | 2 | 3, string]> = [
+    [1, "陌生"], [2, "学习中"], [3, "熟悉"],
+  ];
+  const bestLemmaFor = (): string | undefined => parses.length
+    ? parses[rankParses(parses, stripped, ctx)[0]].l : undefined;
+  const paintLevels = (): void => {
+    const cur = getWordLevel(stripped);
+    lvlBtns.forEach(([lv], i) => {
+      const b = lvlBtns[i];
+      void b;
+      const btn = lvlWrap.children[i] as HTMLButtonElement;
+      const on = cur === lv;
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
+  };
+  for (const [lv, label] of lvlBtns) {
+    const b = el("button", "vocab-level-btn", label) as HTMLButtonElement;
+    b.type = "button";
+    b.title = lv === 1 ? "Unknown — show all glosses and parses"
+      : lv === 2 ? "Learning — still show glosses, listed for Anki export"
+      : "Known — dim this word (highlight mode) and hide it at unknown-only density";
+    b.addEventListener("click", () => {
+      setWordLevel(stripped, lv, lv === 1 ? undefined : bestLemmaFor());
+      paintV();
+      paintLevels();
+      applyClasses();
+    });
+    lvlWrap.appendChild(b);
+  }
+  paintLevels();
+  vrow.appendChild(lvlWrap);
 
   // Per-word pronunciation (the reader already has per-line TTS; a single
   // word needs its own button for checking an unfamiliar form on its own).
@@ -2899,12 +3056,23 @@ function openPanel(span: El, word: string, ctx: RenderCtx, unitRef = "", wordIdx
     }
   }
 
-  if (parses.length === 0) {
+  const panelCorr = findCorrection(word, currentConcordWorkKey ?? "", unitRef);
+  if (parses.length === 0 && !panelCorr) {
     body.appendChild(el("p", "word-form", "No analyses available for this form."));
   } else {
     body.appendChild(
-      el("p", "word-form", `${parses.length} analysis${parses.length > 1 ? "es" : ""}`),
+      el("p", "word-form",
+        `${parses.length} ${parses.length === 1 ? "analysis" : "analyses"}`),
     );
+    const prov = el("p", "prov-badges");
+    const addProv = (label: string, title: string, cls = ""): void => {
+      const b = el("span", `prov-badge ${cls}`.trim(), label);
+      b.title = title;
+      prov.appendChild(b);
+    };
+    addProv("machine · Morpheus", "Morphological analysis generated by the Morpheus analyser (Perseus).");
+    if (panelCorr) addProv("✎ editor", panelCorr.note, "editor");
+    addProv("gloss · LSJ", "Dictionary sense from the Liddell–Scott–Jones lexicon (Perseus).");
     const help = el("button", "code-help-link", "What do these codes mean?") as HTMLButtonElement;
     help.type = "button";
     help.addEventListener("click", () => {
@@ -2938,13 +3106,38 @@ function openPanel(span: El, word: string, ctx: RenderCtx, unitRef = "", wordIdx
     // Same order as the inline card: strongest candidate first.
     classes.sort((a, b) =>
       scoreParse(b[0], stripped, ctx) - scoreParse(a[0], stripped, ctx));
-    for (const group of classes) {
-      const entry = el("div", "entry");
+    // Curated correction (if any) leads the list in the panel too.
+    if (panelCorr) {
+      const target = lemmaGroupKey(panelCorr.lemma);
+      const idx = classes.findIndex((g) =>
+        lemmaGroupKey(g[0].l) === target || lemmaGroupKey(displayLemma(g)) === target);
+      if (idx > 0) {
+        const [picked] = classes.splice(idx, 1);
+        classes.unshift(picked);
+      } else if (idx < 0) {
+        classes.unshift([{ l: panelCorr.lemma, p: panelCorr.pos ?? "", f: panelCorr.feats ?? "", x: "" }]);
+      }
+    }
+    if (classes.length > 1) {
+      const amb = el("span", "prov-badge ambiguous", `ambiguous · ${classes.length} parses`);
+      amb.title = "More than one analysis is possible for this form; the first is the preferred guess, not a certainty.";
+      prov.appendChild(amb);
+    }
+    body.appendChild(prov);
+    body.appendChild(el("h3", "panel-layer-label", "In this line"));
+    classes.forEach((group, gi) => {
+      const entry = el("div", "entry" + (gi === 0 ? " entry-top" : ""));
       entry.appendChild(el("span", "lemma", displayLemma(group)));
       const cls = morphClass(group[0]);
       if (cls === "infinitive" || cls === "participle" || cls === "finite") {
         entry.appendChild(el("span", "morph-class",
           MORPH_CLASS_LABEL[cls]));
+      }
+      if (gi === 0 && panelCorr &&
+          lemmaGroupKey(displayLemma(group)) === lemmaGroupKey(panelCorr.lemma)) {
+        const badge = el("span", "prov-badge editor", "✎ editor");
+        badge.title = panelCorr.note;
+        entry.appendChild(badge);
       }
       const feats = mergeFeatures(group).join(" · ");
       if (feats) {
@@ -2953,16 +3146,27 @@ function openPanel(span: El, word: string, ctx: RenderCtx, unitRef = "", wordIdx
         entry.appendChild(featsEl);
         const explanation = explainCodes(feats);
         if (explanation) entry.appendChild(el("div", "feats-explain", explanation));
+        const sm = smythLinks(feats);
+        if (sm) entry.appendChild(sm);
       }
       const gl = glossLookup(ctx.gloss, group[0].l);
       if (gl) {
+        entry.appendChild(el("div", "panel-layer-mini", "Core meaning"));
         entry.appendChild(el("div", "dict-gloss", `${gl.u}: ${gl.g}`));
-        for (const extra of extraSenses(gl).slice(0, 4)) {
-          entry.appendChild(el("div", "dict-gloss dict-gloss-more", extra));
+        const extras = extraSenses(gl);
+        if (extras.length) {
+          entry.appendChild(el("div", "panel-layer-mini", "Full LSJ"));
+          for (const extra of extras.slice(0, 4)) {
+            entry.appendChild(el("div", "dict-gloss dict-gloss-more", extra));
+          }
         }
+      } else if (panelCorr?.gloss &&
+                 lemmaGroupKey(displayLemma(group)) === lemmaGroupKey(panelCorr.lemma)) {
+        entry.appendChild(el("div", "panel-layer-mini", "Contextual meaning · editor"));
+        entry.appendChild(el("div", "dict-gloss", `${panelCorr.lemma}: ${panelCorr.gloss}`));
       }
       body.appendChild(entry);
-    }
+    });
   }
 
   // full dictionary entries for each distinct lemma of this form

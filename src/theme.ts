@@ -3,19 +3,23 @@
 // [data-theme] on <html> so only colors change — no layout shift.
 
 import { storage } from "./storage";
-export type ThemeChoice = "auto" | "light" | "dark";
+export type ThemeChoice = "auto" | "light" | "dark" | "parchment" | "sage";
 const KEY = "greek-reader.theme";
 
 const mq = window.matchMedia("(prefers-color-scheme: dark)");
 
 function choice(): ThemeChoice {
   const v = storage.getItem(KEY);
-  return v === "light" || v === "dark" ? v : "auto";
+  return v === "light" || v === "dark" || v === "parchment" || v === "sage" ? v : "auto";
 }
 
 /** Resolve the effective theme and reflect it on the document. */
 function apply(): void {
   const c = choice();
+  if (c === "parchment" || c === "sage") {
+    document.documentElement.dataset.theme = c;
+    return;
+  }
   const dark = c === "dark" || (c === "auto" && mq.matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
 }
@@ -58,5 +62,7 @@ export function themeControl(): HTMLElement {
   wrap.appendChild(mk("Auto", "auto"));
   wrap.appendChild(mk("Light", "light"));
   wrap.appendChild(mk("Dark", "dark"));
+  wrap.appendChild(mk("Parchment", "parchment"));
+  wrap.appendChild(mk("Sage", "sage"));
   return wrap;
 }
